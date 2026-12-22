@@ -1,0 +1,465 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUidList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function roomDoc(roomId) {
+      return get(/databases/$(database)/documents/rooms/$(roomId));
+    }
+
+    function isRoomMember(roomId) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+             request.auth.uid in roomDoc(roomId).data.memberUids;
+    }
+
+    function isRoomOwner(roomId) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+             roomDoc(roomId).data.ownerUid == request.auth.uid;
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidRoom(data) {
+      return data.roomCode is string && data.roomCode.size() >= 4 && data.roomCode.size() <= 12 &&
+             data.roomName is string && data.roomName.size() >= 2 && data.roomName.size() <= 60 &&
+             data.leagueId is string && data.leagueId.size() >= 2 && data.leagueId.size() <= 40 &&
+             data.leagueNameAr is string && data.leagueNameAr.size() >= 2 && data.leagueNameAr.size() <= 80 &&
+             data.leagueNameEn is string && data.leagueNameEn.size() >= 2 && data.leagueNameEn.size() <= 80 &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 50 &&
+             isValidUidList(data.memberUids, 24) && data.memberUids.size() >= 1 &&
+             data.publicVisible is bool &&
+             data.seasonNumber is int && data.seasonNumber >= 1 && data.seasonNumber <= 999 &&
+             data.currentMatchday is int && data.currentMatchday >= 1 && data.currentMatchday <= 60 &&
+             data.totalMatchdays is int && data.totalMatchdays >= 1 && data.totalMatchdays <= 60 &&
+             data.cupStage in ['Quarter-Final', 'Semi-Final', 'Final', 'Completed'] &&
+             data.status in ['ACTIVE', 'SEASON_ENDED'] &&
+             data.championClubName is string && data.championClubName.size() <= 80 &&
+             data.championManagerName is string && data.championManagerName.size() <= 60 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRoomTeam(data) {
+      return isValidId(data.roomId) &&
+             isValidId(data.clubId) &&
+             data.nameAr is string && data.nameAr.size() >= 1 && data.nameAr.size() <= 60 &&
+             data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 60 &&
+             data.shortName is string && data.shortName.size() >= 2 && data.shortName.size() <= 6 &&
+             data.primaryColorHex is int &&
+             data.secondaryColorHex is int &&
+             data.overallRating is int && data.overallRating >= 35 && data.overallRating <= 99 &&
+             data.transferBudget is int && data.transferBudget >= 0 && data.transferBudget <= 2000000000 &&
+             data.claimedByUid is string && data.claimedByUid.size() <= 128 &&
+             data.claimedByName is string && data.claimedByName.size() <= 50 &&
+             data.played is int && data.played >= 0 && data.played <= 80 &&
+             data.won is int && data.won >= 0 && data.won <= 80 &&
+             data.drawn is int && data.drawn >= 0 && data.drawn <= 80 &&
+             data.lost is int && data.lost >= 0 && data.lost <= 80 &&
+             data.goalsFor is int && data.goalsFor >= 0 && data.goalsFor <= 500 &&
+             data.goalsAgainst is int && data.goalsAgainst >= 0 && data.goalsAgainst <= 500 &&
+             data.points is int && data.points >= 0 && data.points <= 240 &&
+             data.cupActive is bool &&
+             data.topScorerName is string && data.topScorerName.size() <= 60 &&
+             data.topScorerGoals is int && data.topScorerGoals >= 0 && data.topScorerGoals <= 200 &&
+             data.roomPublic is bool &&
+             isValidUidList(data.memberUids, 24) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data) {
+      return isValidId(data.roomId) &&
+             data.senderUid is string && data.senderUid == request.auth.uid &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 50 &&
+             data.clubName is string && data.clubName.size() <= 60 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 400 &&
+             data.roomPublic is bool &&
+             isValidUidList(data.memberUids, 24) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTransferOffer(data) {
+      return isValidId(data.roomId) &&
+             data.fromUid is string && data.fromUid.size() >= 1 && data.fromUid.size() <= 128 &&
+             data.fromManagerName is string && data.fromManagerName.size() >= 1 && data.fromManagerName.size() <= 50 &&
+             isValidId(data.fromClubId) &&
+             data.fromClubName is string && data.fromClubName.size() >= 1 && data.fromClubName.size() <= 60 &&
+             data.toUid is string && data.toUid.size() >= 1 && data.toUid.size() <= 128 &&
+             isValidId(data.toClubId) &&
+             data.toClubName is string && data.toClubName.size() >= 1 && data.toClubName.size() <= 60 &&
+             data.playerHint is string && data.playerHint.size() >= 1 && data.playerHint.size() <= 80 &&
+             data.fee is int && data.fee >= 10000 && data.fee <= 500000000 &&
+             data.ovrBoost is int && data.ovrBoost >= 1 && data.ovrBoost <= 5 &&
+             data.status in ['PENDING', 'ACCEPTED', 'REJECTED'] &&
+             isValidUidList(data.participantUids, 4) && data.participantUids.size() == 2 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFixture(data) {
+      return isValidId(data.roomId) &&
+             data.matchday is int && data.matchday >= 1 && data.matchday <= 60 &&
+             isValidId(data.homeClubId) &&
+             isValidId(data.awayClubId) &&
+             data.homeName is string && data.homeName.size() >= 1 && data.homeName.size() <= 60 &&
+             data.awayName is string && data.awayName.size() >= 1 && data.awayName.size() <= 60 &&
+             data.homeScore is int && data.homeScore >= 0 && data.homeScore <= 20 &&
+             data.awayScore is int && data.awayScore >= 0 && data.awayScore <= 20 &&
+             data.matchPlayed is bool &&
+             data.cupBracket is bool &&
+             data.roundLabel is string && data.roundLabel.size() >= 1 && data.roundLabel.size() <= 40 &&
+             data.roomPublic is bool &&
+             isValidUidList(data.memberUids, 24) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSeasonHistory(data) {
+      return isValidId(data.roomId) &&
+             data.seasonNumber is int && data.seasonNumber >= 1 && data.seasonNumber <= 999 &&
+             data.championClubName is string && data.championClubName.size() >= 1 && data.championClubName.size() <= 80 &&
+             data.championManagerName is string && data.championManagerName.size() >= 1 && data.championManagerName.size() <= 60 &&
+             data.cupWinnerName is string && data.cupWinnerName.size() <= 80 &&
+             data.topScorerName is string && data.topScorerName.size() <= 80 &&
+             data.roomPublic is bool &&
+             isValidUidList(data.memberUids, 24) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChampionEntry(data) {
+      return isValidId(data.roomId) &&
+             data.roomName is string && data.roomName.size() >= 2 && data.roomName.size() <= 60 &&
+             data.leagueNameAr is string && data.leagueNameAr.size() >= 2 && data.leagueNameAr.size() <= 80 &&
+             data.leagueNameEn is string && data.leagueNameEn.size() >= 2 && data.leagueNameEn.size() <= 80 &&
+             data.seasonNumber is int && data.seasonNumber >= 1 && data.seasonNumber <= 999 &&
+             data.clubNameAr is string && data.clubNameAr.size() >= 1 && data.clubNameAr.size() <= 80 &&
+             data.clubNameEn is string && data.clubNameEn.size() >= 1 && data.clubNameEn.size() <= 80 &&
+             data.managerUid is string && data.managerUid.size() <= 128 &&
+             data.managerName is string && data.managerName.size() >= 1 && data.managerName.size() <= 60 &&
+             data.points is int && data.points >= 0 && data.points <= 240 &&
+             data.goalDifference is int && data.goalDifference >= -200 && data.goalDifference <= 300 &&
+             data.championsScore is int && data.championsScore >= 0 && data.championsScore <= 10000 &&
+             data.publicVisible is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- ROOMS COLLECTION ---
+    match /rooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId);
+      allow list: if isSignedIn() && (
+        existing().publicVisible == true ||
+        request.auth.uid in existing().memberUids
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll([
+                         'roomCode', 'roomName', 'leagueId', 'leagueNameAr', 'leagueNameEn',
+                         'ownerUid', 'ownerName', 'memberUids', 'publicVisible',
+                         'seasonNumber', 'currentMatchday', 'totalMatchdays', 'cupStage', 'status',
+                         'championClubName', 'championManagerName', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'roomCode', 'roomName', 'leagueId', 'leagueNameAr', 'leagueNameEn',
+                         'ownerUid', 'ownerName', 'memberUids', 'publicVisible',
+                         'seasonNumber', 'currentMatchday', 'totalMatchdays', 'cupStage', 'status',
+                         'championClubName', 'championManagerName', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidRoom(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       isValidRoom(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().roomCode == existing().roomCode &&
+                       incoming().leagueId == existing().leagueId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Join Room (user adds only themselves to memberUids)
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().memberUids.hasAll(existing().memberUids)
+                         ) ||
+                         // Action 2: Room Member updates matchday / cup / season progress
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'seasonNumber', 'currentMatchday', 'totalMatchdays', 'cupStage',
+                             'status', 'championClubName', 'championManagerName', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && existing().ownerUid == request.auth.uid;
+
+      // --- ROOM TEAMS (EXCLUSIVE CLUB RESERVATION LOCK) ---
+      match /teams/{clubId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(clubId) && (
+          existing().roomPublic == true ||
+          request.auth.uid in existing().memberUids ||
+          isRoomMember(roomId)
+        );
+        allow list: if isSignedIn() && (
+          existing().roomPublic == true ||
+          request.auth.uid in existing().memberUids
+        );
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(clubId) &&
+                         incoming().roomId == roomId &&
+                         incoming().clubId == clubId &&
+                         incoming().keys().hasAll([
+                           'roomId', 'clubId', 'nameAr', 'nameEn', 'shortName',
+                           'primaryColorHex', 'secondaryColorHex', 'overallRating', 'transferBudget',
+                           'claimedByUid', 'claimedByName', 'played', 'won', 'drawn', 'lost',
+                           'goalsFor', 'goalsAgainst', 'points', 'cupActive',
+                           'topScorerName', 'topScorerGoals', 'roomPublic', 'memberUids', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'roomId', 'clubId', 'nameAr', 'nameEn', 'shortName',
+                           'primaryColorHex', 'secondaryColorHex', 'overallRating', 'transferBudget',
+                           'claimedByUid', 'claimedByName', 'played', 'won', 'drawn', 'lost',
+                           'goalsFor', 'goalsAgainst', 'points', 'cupActive',
+                           'topScorerName', 'topScorerGoals', 'roomPublic', 'memberUids', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidRoomTeam(incoming()) &&
+                         isRoomOwner(roomId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(clubId) &&
+                         isValidRoomTeam(incoming()) &&
+                         incoming().roomId == existing().roomId &&
+                         incoming().clubId == existing().clubId &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action 1: Exclusive Claim Club (must currently be unclaimed "" -> locked by caller UID)
+                           (
+                             existing().claimedByUid == '' &&
+                             incoming().claimedByUid == request.auth.uid &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'claimedByUid', 'claimedByName', 'memberUids', 'updatedAt'
+                             ])
+                           ) ||
+                           // Action 2: Release Claim (only the current claimant may release back to "")
+                           (
+                             existing().claimedByUid == request.auth.uid &&
+                             incoming().claimedByUid == '' &&
+                             incoming().claimedByName == '' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'claimedByUid', 'claimedByName', 'updatedAt'
+                             ])
+                           ) ||
+                           // Action 3: Room Member advances standings / matchday / transfer settlement / new season
+                           (
+                             isRoomMember(roomId) &&
+                             incoming().claimedByUid == existing().claimedByUid &&
+                             incoming().claimedByName == existing().claimedByName &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'overallRating', 'transferBudget', 'played', 'won', 'drawn', 'lost',
+                               'goalsFor', 'goalsAgainst', 'points', 'cupActive',
+                               'topScorerName', 'topScorerGoals', 'memberUids', 'updatedAt'
+                             ])
+                           )
+                         );
+
+        allow delete: if isSignedIn() && isRoomOwner(roomId);
+      }
+
+      // --- ROOM LIVE CHAT ---
+      match /chat/{msgId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(msgId) && (
+          existing().roomPublic == true ||
+          request.auth.uid in existing().memberUids
+        );
+        allow list: if isSignedIn() && (
+          existing().roomPublic == true ||
+          request.auth.uid in existing().memberUids
+        );
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(msgId) &&
+                         incoming().roomId == roomId &&
+                         incoming().keys().hasAll([
+                           'roomId', 'senderUid', 'senderName', 'clubName', 'message',
+                           'roomPublic', 'memberUids', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'roomId', 'senderUid', 'senderName', 'clubName', 'message',
+                           'roomPublic', 'memberUids', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidChatMessage(incoming()) &&
+                         isRoomMember(roomId);
+        allow update, delete: if false;
+      }
+
+      // --- ROOM PLAYER-TO-PLAYER TRANSFERS ---
+      match /transfers/{offerId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(offerId) &&
+                      request.auth.uid in existing().participantUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().participantUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(offerId) &&
+                         incoming().roomId == roomId &&
+                         incoming().fromUid == request.auth.uid &&
+                         incoming().toUid != request.auth.uid &&
+                         incoming().status == 'PENDING' &&
+                         request.auth.uid in incoming().participantUids &&
+                         incoming().toUid in incoming().participantUids &&
+                         incoming().keys().hasAll([
+                           'roomId', 'fromUid', 'fromManagerName', 'fromClubId', 'fromClubName',
+                           'toUid', 'toClubId', 'toClubName', 'playerHint', 'fee', 'ovrBoost',
+                           'status', 'participantUids', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'roomId', 'fromUid', 'fromManagerName', 'fromClubId', 'fromClubName',
+                           'toUid', 'toClubId', 'toClubName', 'playerHint', 'fee', 'ovrBoost',
+                           'status', 'participantUids', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTransferOffer(incoming()) &&
+                         isRoomMember(roomId);
+
+        // Terminal State Locking: only PENDING offers can be ACCEPTED or REJECTED by the recipient toUid
+        allow update: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(offerId) &&
+                         isValidTransferOffer(incoming()) &&
+                         existing().status == 'PENDING' &&
+                         incoming().status in ['ACCEPTED', 'REJECTED'] &&
+                         existing().toUid == request.auth.uid &&
+                         incoming().fromUid == existing().fromUid &&
+                         incoming().toUid == existing().toUid &&
+                         incoming().roomId == existing().roomId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+        allow delete: if isSignedIn() && existing().fromUid == request.auth.uid && existing().status == 'PENDING';
+      }
+
+      // --- ROOM FIXTURES ---
+      match /fixtures/{fixtureId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(fixtureId) && (
+          existing().roomPublic == true ||
+          request.auth.uid in existing().memberUids
+        );
+        allow list: if isSignedIn() && (
+          existing().roomPublic == true ||
+          request.auth.uid in existing().memberUids
+        );
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(fixtureId) &&
+                         incoming().roomId == roomId &&
+                         incoming().keys().hasAll([
+                           'roomId', 'matchday', 'homeClubId', 'awayClubId', 'homeName', 'awayName',
+                           'homeScore', 'awayScore', 'matchPlayed', 'cupBracket', 'roundLabel',
+                           'roomPublic', 'memberUids', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'roomId', 'matchday', 'homeClubId', 'awayClubId', 'homeName', 'awayName',
+                           'homeScore', 'awayScore', 'matchPlayed', 'cupBracket', 'roundLabel',
+                           'roomPublic', 'memberUids', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidFixture(incoming()) &&
+                         isRoomMember(roomId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(fixtureId) &&
+                         isValidFixture(incoming()) &&
+                         incoming().roomId == existing().roomId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isRoomMember(roomId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'homeScore', 'awayScore', 'matchPlayed', 'memberUids', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() && isRoomOwner(roomId);
+      }
+
+      // --- ROOM SEASON HISTORY ---
+      match /history/{seasonId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(seasonId) && (
+          existing().roomPublic == true ||
+          request.auth.uid in existing().memberUids
+        );
+        allow list: if isSignedIn() && (
+          existing().roomPublic == true ||
+          request.auth.uid in existing().memberUids
+        );
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(seasonId) &&
+                         incoming().roomId == roomId &&
+                         incoming().keys().hasAll([
+                           'roomId', 'seasonNumber', 'championClubName', 'championManagerName',
+                           'cupWinnerName', 'topScorerName', 'roomPublic', 'memberUids', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'roomId', 'seasonNumber', 'championClubName', 'championManagerName',
+                           'cupWinnerName', 'topScorerName', 'roomPublic', 'memberUids', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidSeasonHistory(incoming()) &&
+                         isRoomMember(roomId);
+        allow update, delete: if false;
+      }
+    }
+
+    // --- CROSS-ROOM CHAMPIONS LEAGUE HALL OF WINNERS ---
+    match /champions/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId);
+      allow list: if isSignedIn() && existing().publicVisible == true;
+      allow create: if isSignedIn() &&
+                       isValidId(entryId) &&
+                       incoming().keys().hasAll([
+                         'roomId', 'roomName', 'leagueNameAr', 'leagueNameEn', 'seasonNumber',
+                         'clubNameAr', 'clubNameEn', 'managerUid', 'managerName',
+                         'points', 'goalDifference', 'championsScore', 'publicVisible', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'roomId', 'roomName', 'leagueNameAr', 'leagueNameEn', 'seasonNumber',
+                         'clubNameAr', 'clubNameEn', 'managerUid', 'managerName',
+                         'points', 'goalDifference', 'championsScore', 'publicVisible', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidChampionEntry(incoming()) &&
+                       isRoomMember(incoming().roomId);
+      allow update, delete: if false;
+    }
+  }
+}

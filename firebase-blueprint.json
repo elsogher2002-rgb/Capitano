@@ -1,0 +1,223 @@
+{
+  "entities": {
+    "OnlineRoom": {
+      "title": "OnlineRoom",
+      "description": "A multiplayer football league & cup room created by a signed-in manager.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "description": "Unique 4-12 char uppercase room code." },
+        "roomName": { "type": "string", "description": "Human-readable room name." },
+        "leagueId": { "type": "string", "description": "WorldCatalog league identifier." },
+        "leagueNameAr": { "type": "string" },
+        "leagueNameEn": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "memberUids": { "type": "array", "description": "Bounded list of joined user UIDs (max 24)." },
+        "publicVisible": { "type": "boolean" },
+        "seasonNumber": { "type": "integer" },
+        "currentMatchday": { "type": "integer" },
+        "totalMatchdays": { "type": "integer" },
+        "cupStage": { "type": "string", "enum": ["Quarter-Final", "Semi-Final", "Final", "Completed"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "SEASON_ENDED"] },
+        "championClubName": { "type": "string" },
+        "championManagerName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "roomCode", "roomName", "leagueId", "leagueNameAr", "leagueNameEn",
+        "ownerUid", "ownerName", "memberUids", "publicVisible",
+        "seasonNumber", "currentMatchday", "totalMatchdays", "cupStage", "status",
+        "championClubName", "championManagerName", "createdAt", "updatedAt"
+      ]
+    },
+    "OnlineRoomTeam": {
+      "title": "OnlineRoomTeam",
+      "description": "A club inside an OnlineRoom with exclusive reservation lock and live standings.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "clubId": { "type": "string" },
+        "nameAr": { "type": "string" },
+        "nameEn": { "type": "string" },
+        "shortName": { "type": "string" },
+        "primaryColorHex": { "type": "integer" },
+        "secondaryColorHex": { "type": "integer" },
+        "overallRating": { "type": "integer" },
+        "transferBudget": { "type": "integer" },
+        "claimedByUid": { "type": "string", "description": "Empty string when unclaimed; Firebase UID when reserved." },
+        "claimedByName": { "type": "string" },
+        "played": { "type": "integer" },
+        "won": { "type": "integer" },
+        "drawn": { "type": "integer" },
+        "lost": { "type": "integer" },
+        "goalsFor": { "type": "integer" },
+        "goalsAgainst": { "type": "integer" },
+        "points": { "type": "integer" },
+        "cupActive": { "type": "boolean" },
+        "topScorerName": { "type": "string" },
+        "topScorerGoals": { "type": "integer" },
+        "roomPublic": { "type": "boolean" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomId", "clubId", "nameAr", "nameEn", "shortName",
+        "primaryColorHex", "secondaryColorHex", "overallRating", "transferBudget",
+        "claimedByUid", "claimedByName", "played", "won", "drawn", "lost",
+        "goalsFor", "goalsAgainst", "points", "cupActive", "topScorerName", "topScorerGoals",
+        "roomPublic", "memberUids", "createdAt", "updatedAt"
+      ]
+    },
+    "OnlineChatMessage": {
+      "title": "OnlineChatMessage",
+      "description": "Real-time manager chat message inside a room.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "clubName": { "type": "string" },
+        "message": { "type": "string" },
+        "roomPublic": { "type": "boolean" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "senderUid", "senderName", "clubName", "message", "roomPublic", "memberUids", "createdAt", "updatedAt"]
+    },
+    "OnlineTransferOffer": {
+      "title": "OnlineTransferOffer",
+      "description": "Player-to-player transfer offer between two club managers in a room.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "fromUid": { "type": "string" },
+        "fromManagerName": { "type": "string" },
+        "fromClubId": { "type": "string" },
+        "fromClubName": { "type": "string" },
+        "toUid": { "type": "string" },
+        "toClubId": { "type": "string" },
+        "toClubName": { "type": "string" },
+        "playerHint": { "type": "string" },
+        "fee": { "type": "integer" },
+        "ovrBoost": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "REJECTED"] },
+        "participantUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomId", "fromUid", "fromManagerName", "fromClubId", "fromClubName",
+        "toUid", "toClubId", "toClubName", "playerHint", "fee", "ovrBoost",
+        "status", "participantUids", "createdAt", "updatedAt"
+      ]
+    },
+    "OnlineFixture": {
+      "title": "OnlineFixture",
+      "description": "Scheduled league or cup fixture in an OnlineRoom.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "matchday": { "type": "integer" },
+        "homeClubId": { "type": "string" },
+        "awayClubId": { "type": "string" },
+        "homeName": { "type": "string" },
+        "awayName": { "type": "string" },
+        "homeScore": { "type": "integer" },
+        "awayScore": { "type": "integer" },
+        "matchPlayed": { "type": "boolean" },
+        "cupBracket": { "type": "boolean" },
+        "roundLabel": { "type": "string" },
+        "roomPublic": { "type": "boolean" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomId", "matchday", "homeClubId", "awayClubId", "homeName", "awayName",
+        "homeScore", "awayScore", "matchPlayed", "cupBracket", "roundLabel",
+        "roomPublic", "memberUids", "createdAt", "updatedAt"
+      ]
+    },
+    "OnlineSeasonHistory": {
+      "title": "OnlineSeasonHistory",
+      "description": "Multi-season archived honors for an OnlineRoom.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "seasonNumber": { "type": "integer" },
+        "championClubName": { "type": "string" },
+        "championManagerName": { "type": "string" },
+        "cupWinnerName": { "type": "string" },
+        "topScorerName": { "type": "string" },
+        "roomPublic": { "type": "boolean" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomId", "seasonNumber", "championClubName", "championManagerName",
+        "cupWinnerName", "topScorerName", "roomPublic", "memberUids", "createdAt", "updatedAt"
+      ]
+    },
+    "GlobalChampionEntry": {
+      "title": "GlobalChampionEntry",
+      "description": "Cross-room League Winners Champions League leaderboard entry.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "roomName": { "type": "string" },
+        "leagueNameAr": { "type": "string" },
+        "leagueNameEn": { "type": "string" },
+        "seasonNumber": { "type": "integer" },
+        "clubNameAr": { "type": "string" },
+        "clubNameEn": { "type": "string" },
+        "managerUid": { "type": "string" },
+        "managerName": { "type": "string" },
+        "points": { "type": "integer" },
+        "goalDifference": { "type": "integer" },
+        "championsScore": { "type": "integer" },
+        "publicVisible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomId", "roomName", "leagueNameAr", "leagueNameEn", "seasonNumber",
+        "clubNameAr", "clubNameEn", "managerUid", "managerName",
+        "points", "goalDifference", "championsScore", "publicVisible", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/OnlineRoom" },
+      "description": "Multiplayer league rooms."
+    },
+    "/rooms/{roomId}/teams/{clubId}": {
+      "schema": { "$ref": "#/entities/OnlineRoomTeam" },
+      "description": "Clubs inside a multiplayer league room."
+    },
+    "/rooms/{roomId}/chat/{msgId}": {
+      "schema": { "$ref": "#/entities/OnlineChatMessage" },
+      "description": "Live manager chat inside a room."
+    },
+    "/rooms/{roomId}/transfers/{offerId}": {
+      "schema": { "$ref": "#/entities/OnlineTransferOffer" },
+      "description": "Player-to-player transfer offers inside a room."
+    },
+    "/rooms/{roomId}/fixtures/{fixtureId}": {
+      "schema": { "$ref": "#/entities/OnlineFixture" },
+      "description": "Room match schedule and cup bracket fixtures."
+    },
+    "/rooms/{roomId}/history/{seasonId}": {
+      "schema": { "$ref": "#/entities/OnlineSeasonHistory" },
+      "description": "Multi-season archived champions inside a room."
+    },
+    "/champions/{entryId}": {
+      "schema": { "$ref": "#/entities/GlobalChampionEntry" },
+      "description": "Cross-room Champions League Hall of Winners."
+    }
+  }
+}

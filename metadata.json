@@ -1,0 +1,6 @@
+{
+  "name": "كابيتانو - Capitano",
+  "description": "Global 11v11 Football Manager simulation with offline Zero-to-Hero Career, Tactics, Transfers, Finances, Stadium Upgrades, and Live Online League Rooms.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
