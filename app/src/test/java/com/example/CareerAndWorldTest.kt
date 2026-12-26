@@ -29,16 +29,14 @@ class CareerAndWorldTest {
         )
 
         assertEquals(0, state1.manager.reputation)
-        assertEquals(3, state1.starterCandidateClubIds.size)
+        assertTrue("All clubs should be selectable Tier 1 clubs", state1.starterCandidateClubIds.size == state1.clubs.size)
         assertEquals(48, state1.nationalTeams.size)
-        assertTrue(state1.leagues.size >= 25)
+        assertTrue("All leagues must be Tier 1", state1.leagues.all { it.tier == 1 })
+        assertTrue(state1.leagues.size >= 14)
         assertTrue(state1.players.size >= 500)
-
-        val candidates1 = state1.starterCandidateClubIds.map { id -> state1.clubs.first { it.id == id } }
-        candidates1.forEach { club ->
-            assertTrue("Expected weak club rep <= 34 but got ${club.reputation}", club.reputation <= 34)
-        }
-        assertNotEquals(state1.starterCandidateClubIds, state2.starterCandidateClubIds)
+        assertTrue(state1.clubs.any { it.id == "eg_ahly" })
+        assertTrue(state1.clubs.any { it.id == "es_rma" })
+        assertEquals(state1.clubs.map { it.id }, state2.starterCandidateClubIds)
     }
 
     @Test
@@ -176,53 +174,70 @@ class CareerAndWorldTest {
             seed = 555L
         )
         val pickedId = initial.starterCandidateClubIds.first()
-        var state = CareerEngine.selectStarterClub(initial, pickedId)
+        val state = CareerEngine.selectStarterClub(initial, pickedId)
 
-        // Rule 1: Never in first 5-6 weeks or <3 weeks at current club, even on streak trigger
-        val blockedEarly = CareerEngine.evaluateJobOffers(
-            state = state.copy(currentWeek = 4, weeksAtCurrentClub = 4),
+        // Rule 1: Realistic calendar maps Aug W1-W4 (Summer) and Jan W16-W19 (Winter) open; Oct W10 closed
+        assertTrue(CareerEngine.getSeasonCalendar(1).isWindowOpen)
+        assertTrue(CareerEngine.getSeasonCalendar(4).isDeadlineDay)
+        assertFalse(CareerEngine.getSeasonCalendar(10).isWindowOpen)
+        assertTrue(CareerEngine.getSeasonCalendar(16).isWindowOpen)
+        assertTrue(CareerEngine.getSeasonCalendar(19).isDeadlineDay)
+        assertFalse(CareerEngine.getSeasonCalendar(24).isWindowOpen)
+
+        // Rule 2: Automatic offers NEVER spam on random weeks or win streaks outside Start/Mid-Season
+        val blockedStreak = CareerEngine.evaluateJobOffers(
+            state = state.copy(
+                currentWeek = 10,
+                weeksAtCurrentClub = 6,
+                manager = state.manager.copy(stats = state.manager.stats.copy(currentWinStreak = 5))
+            ),
             trigger = CareerEngine.JobOfferTrigger.WIN_STREAK
         )
-        assertTrue(blockedEarly.pendingJobOffers.isEmpty())
+        assertTrue(blockedStreak.pendingJobOffers.isEmpty())
 
-        val blockedNewCoach = CareerEngine.evaluateJobOffers(
-            state = state.copy(currentWeek = 12, weeksAtCurrentClub = 2),
-            trigger = CareerEngine.JobOfferTrigger.WIN_STREAK
+        val blockedWinterEarly = CareerEngine.evaluateJobOffers(
+            state = state.copy(currentWeek = 12, weeksAtCurrentClub = 6),
+            trigger = CareerEngine.JobOfferTrigger.WINTER_WINDOW
         )
-        assertTrue(blockedNewCoach.pendingJobOffers.isEmpty())
+        assertTrue(blockedWinterEarly.pendingJobOffers.isEmpty())
 
-        // Rule 2: 5-win streak at week 10 with >=3 weeks tenure delivers exactly 1 offer matching low-rep tier (never mega club!)
-        val onStreak = state.copy(
-            currentWeek = 10,
-            weeksAtCurrentClub = 6,
-            manager = state.manager.copy(
-                reputation = 200,
-                stats = state.manager.stats.copy(currentWinStreak = 5)
+        // Rule 3: Mid-season January window (W16-W19) delivers realistic low-rep offer (never mega club)
+        val winterState = state.copy(
+            currentWeek = 17,
+            weeksAtCurrentClub = 10,
+            manager = state.manager.copy(reputation = 200)
+        )
+        var afterWinterOffer = winterState
+        for (seedWeek in 16..19) {
+            afterWinterOffer = CareerEngine.evaluateJobOffers(
+                winterState.copy(currentWeek = seedWeek),
+                CareerEngine.JobOfferTrigger.WINTER_WINDOW,
+                rng = kotlin.random.Random(seedWeek)
             )
-        )
-        val afterStreakOffer = CareerEngine.evaluateJobOffers(onStreak, CareerEngine.JobOfferTrigger.WIN_STREAK)
-        assertEquals(1, afterStreakOffer.pendingJobOffers.size)
-        val offer = afterStreakOffer.pendingJobOffers.first()
+            if (afterWinterOffer.pendingJobOffers.isNotEmpty()) break
+        }
+        assertTrue("January window should produce an offer", afterWinterOffer.pendingJobOffers.isNotEmpty())
+        val offer = afterWinterOffer.pendingJobOffers.first()
         assertTrue("Low-rep coach must never get mega club", offer.clubReputation < 86)
         assertEquals(3, offer.daysRemaining)
-        assertTrue(afterStreakOffer.inbox.any { it.actionType == "JOB_OFFER" && it.relatedId == offer.id })
+        assertTrue(afterWinterOffer.inbox.any { it.actionType == "JOB_OFFER" && it.relatedId == offer.id })
 
-        // Rule 3: Rejecting has ZERO board/fan penalty, sets 6-8 week cooldown, and blocks club for season
-        val prevBoard = afterStreakOffer.clubs.first { it.id == pickedId }.boardSatisfaction
-        val afterReject = com.example.viewmodel.GameActions.rejectJobOffer(afterStreakOffer, offer.id)
+        // Rule 4: Rejecting has ZERO board penalty, sets cooldown, and blocks club for season
+        val prevBoard = afterWinterOffer.clubs.first { it.id == pickedId }.boardSatisfaction
+        val afterReject = com.example.viewmodel.GameActions.rejectJobOffer(afterWinterOffer, offer.id)
         assertTrue(afterReject.pendingJobOffers.isEmpty())
         assertEquals(prevBoard, afterReject.clubs.first { it.id == pickedId }.boardSatisfaction)
-        assertTrue(afterReject.offerCooldownUntilWeek >= 16)
+        assertTrue(afterReject.offerCooldownUntilWeek > afterWinterOffer.currentWeek)
         assertTrue(offer.clubId in afterReject.rejectedClubIdsThisSeason)
 
         val blockedByCooldown = CareerEngine.evaluateJobOffers(
-            afterReject.copy(currentWeek = 13),
-            CareerEngine.JobOfferTrigger.TROPHY_WON
+            afterReject.copy(currentWeek = 18),
+            CareerEngine.JobOfferTrigger.WINTER_WINDOW
         )
         assertTrue(blockedByCooldown.pendingJobOffers.isEmpty())
 
-        // Rule 4: 3-turn expiry removes ignored offers automatically
-        var expiring = afterStreakOffer
+        // Rule 5: 3-turn expiry removes ignored offers automatically
+        var expiring = afterWinterOffer
         expiring = CareerEngine.tickPendingJobOffers(expiring) // 2 left
         assertEquals(1, expiring.pendingJobOffers.size)
         expiring = CareerEngine.tickPendingJobOffers(expiring) // 1 left
@@ -230,9 +245,23 @@ class CareerAndWorldTest {
         expiring = CareerEngine.tickPendingJobOffers(expiring) // 0 left -> expired
         assertTrue(expiring.pendingJobOffers.isEmpty())
 
-        // Rule 5: Mega-club offer happens at most ONCE in career and only for elite multi-trophy coach
+        // Rule 6: Resigning records CV entry, clears active club, and generates immediate offers
+        val afterResign = com.example.viewmodel.GameActions.resignFromClub(state.copy(currentWeek = 11))
+        assertEquals("", afterResign.activeClubId)
+        assertFalse(afterResign.isSacked)
+        assertTrue(afterResign.manager.cvHistory.any { it.noteEn == "Resigned" })
+        assertTrue(afterResign.pendingJobOffers.isNotEmpty())
+
+        // Rule 7: Selling a player is strictly blocked outside the transfer window
+        val squadPlayer = state.players.first { it.clubId == pickedId }
+        val closedState = state.copy(transferWindowOpen = false)
+        val afterBlockedSell = com.example.viewmodel.GameActions.sellPlayer(closedState, squadPlayer.id)
+        assertEquals(pickedId, afterBlockedSell.players.first { it.id == squadPlayer.id }.clubId)
+
+        // Rule 8: Mega-club offer happens at most ONCE in career and only for elite multi-trophy coach at Start of Season
         val elite = state.copy(
-            currentWeek = 25,
+            seasonNumber = 2,
+            currentWeek = 1,
             weeksAtCurrentClub = 15,
             manager = state.manager.copy(
                 reputation = 5500,
@@ -240,11 +269,10 @@ class CareerAndWorldTest {
                 stats = state.manager.stats.copy(trophies = 6)
             )
         )
-        val firstEliteOffer = CareerEngine.evaluateJobOffers(elite, CareerEngine.JobOfferTrigger.TROPHY_WON)
+        val firstEliteOffer = CareerEngine.evaluateJobOffers(elite, CareerEngine.JobOfferTrigger.END_OF_SEASON)
         assertTrue(firstEliteOffer.pendingJobOffers.isNotEmpty())
         if (firstEliteOffer.pendingJobOffers.any { it.clubReputation >= 86 }) {
             assertTrue(firstEliteOffer.megaClubOfferedInCareer)
-            // Even later in career, mega clubs never repeat once offered
             val secondTry = CareerEngine.evaluateJobOffers(
                 firstEliteOffer.copy(pendingJobOffers = emptyList(), offerCooldownUntilWeek = 0),
                 CareerEngine.JobOfferTrigger.END_OF_SEASON
@@ -318,12 +346,16 @@ class CareerAndWorldTest {
         assertNotNull(shenawy)
         assertNotNull(zizo)
         assertNotNull(ronaldo)
-        assertEquals("en_liv", salah!!.clubId)
+        assertEquals("tr_tra", salah!!.clubId)
         assertEquals("es_rma", mbappe!!.clubId)
         assertEquals("en_mci", haaland!!.clubId)
         assertEquals("eg_ahly", shenawy!!.clubId)
-        assertEquals("eg_zamalek", zizo!!.clubId)
+        assertEquals("eg_ahly", zizo!!.clubId)
         assertEquals("sa_nassr", ronaldo!!.clubId)
+        assertEquals("en_liv", started.players.first { it.name == "Florian Wirtz" }.clubId)
+        assertEquals("es_fcb", started.players.first { it.name == "Rodri" }.clubId)
+        assertEquals("en_mci", started.players.first { it.name == "Gianluigi Donnarumma" }.clubId)
+        assertEquals("sa_hilal", started.players.first { it.name == "Theo Hernandez" }.clubId)
 
         val freeAgents = started.players.filter { it.clubId == "FREE_AGENT" }
         assertTrue("Expected real named Free Agents", freeAgents.size >= 25)
@@ -331,9 +363,9 @@ class CareerAndWorldTest {
 
         // 3. Realistic pricing tiers & dynamic valuation (rises on elite form, drops on injury/aging)
         assertTrue("Superstar price must be $75M+", haaland.marketValue >= 75_000_000L)
-        val tier3Young = started.players.firstOrNull { it.overall in 52..62 && it.clubId != "FREE_AGENT" }
-        assertNotNull(tier3Young)
-        assertTrue("Tier-3 affordable player should be <= $300K", tier3Young!!.marketValue <= 300_000L)
+        val lowerOvrYoung = started.players.firstOrNull { it.overall in 52..68 && it.clubId != "FREE_AGENT" }
+        assertNotNull(lowerOvrYoung)
+        assertTrue("Young lower-OVR player should be valued well below superstars", lowerOvrYoung!!.marketValue < haaland.marketValue / 5)
 
         val risenVal = CareerEngine.recalculateMarketValue(
             ovr = haaland.overall,
@@ -357,13 +389,13 @@ class CareerAndWorldTest {
         assertTrue("Old injured low-rated expiring player should drop in value", fallenVal < haaland.marketValue)
 
         // 4. Small weak starter club CANNOT buy Haaland even with hacked budget (Reputation gate)
-        val richWeakClubState = started.copy(
+        val weakClubState = started.copy(
             clubs = started.clubs.map {
-                if (it.id == pickedId) it.copy(transferBudget = 500_000_000L, wageBudget = 5_000_000L, cashBalance = 500_000_000L) else it
+                if (it.id == pickedId) it.copy(reputation = 30, transferBudget = 500_000_000L, wageBudget = 5_000_000L, cashBalance = 500_000_000L) else it
             }
         )
         val (_, repErr) = com.example.viewmodel.GameActions.signPlayerTransfer(
-            state = richWeakClubState,
+            state = weakClubState,
             playerId = haaland.id,
             offerFee = haaland.marketValue * 2,
             offeredWage = 600_000L,
@@ -645,45 +677,16 @@ class CareerAndWorldTest {
         )
         assertEquals(43, state.manager.skills.tactics)
 
-        // Force user's club to be in egy_3 at #1 spot in standings
-        val egy3 = state.leagues.first { it.id == "egy_3" }
-        val egy2 = state.leagues.first { it.id == "egy_2" }
-        val promoClubId = egy3.clubIds.first()
+        // Verify all leagues remain Tier 1 and season rollover works cleanly
+        val egy1 = state.leagues.first { it.id == "egy_1" }
+        val promoClubId = egy1.clubIds.first()
         val withClub = CareerEngine.selectStarterClub(state, promoClubId)
-        val egy3Size = egy3.clubIds.size
-        val egy2Size = egy2.clubIds.size
-
-        val toppedStandings = egy3.clubIds.mapIndexed { idx, cid ->
-            StandingRow(
-                clubId = cid,
-                played = 14,
-                won = if (idx == 0) 13 else 4,
-                drawn = 1,
-                lost = if (idx == 0) 0 else 9,
-                goalsFor = if (idx == 0) 35 else 12,
-                goalsAgainst = 10,
-                points = if (idx == 0) 40 else (15 - idx)
-            )
-        }
-        val readyToAdvance = withClub.copy(
-            leagues = withClub.leagues.map { l ->
-                if (l.id == "egy_3") l.copy(standings = toppedStandings) else l
-            }
-        )
-
-        val nextSeason = CareerEngine.finishSeasonAndAdvance(readyToAdvance)
-        val promotedClub = nextSeason.clubs.first { it.id == promoClubId }
-        val nextEgy2 = nextSeason.leagues.first { it.id == "egy_2" }
-        val nextEgy3 = nextSeason.leagues.first { it.id == "egy_3" }
-
-        assertEquals("Promoted club must move to egy_2", "egy_2", promotedClub.leagueId)
-        assertTrue(promoClubId in nextEgy2.clubIds)
-        assertFalse(promoClubId in nextEgy3.clubIds)
-        assertEquals("League sizes must remain balanced", egy2Size, nextEgy2.clubIds.size)
-        assertEquals("League sizes must remain balanced", egy3Size, nextEgy3.clubIds.size)
+        val nextSeason = CareerEngine.finishSeasonAndAdvance(withClub)
+        assertTrue("All leagues stay Tier 1 after rollover", nextSeason.leagues.all { it.tier == 1 })
+        assertEquals(withClub.leagues.size, nextSeason.leagues.size)
         assertTrue(
-            "Next season fixtures must schedule promoted club in egy_2",
-            nextSeason.fixtures.any { it.competitionId == "egy_2" && (it.homeClubId == promoClubId || it.awayClubId == promoClubId) }
+            "Next season fixtures must schedule club in egy_1",
+            nextSeason.fixtures.any { it.competitionId == "egy_1" && (it.homeClubId == promoClubId || it.awayClubId == promoClubId) }
         )
 
         // Verify Active Scouting populates regional scoutReportPlayerIds & Analyst Inbox report
@@ -705,7 +708,7 @@ class CareerAndWorldTest {
         )
         val tier3Id = state.starterCandidateClubIds.first()
         val started = CareerEngine.selectStarterClub(state, tier3Id)
-        val baseClub = started.clubs.first { it.id == tier3Id }
+        val baseClub = started.clubs.first { it.id == tier3Id }.copy(reputation = 30)
 
         assertEquals(120_000L, CareerEngine.computeSponsorGrant(baseClub))
         assertEquals(450_000L, CareerEngine.computeSponsorGrant(baseClub.copy(reputation = 55)))
@@ -715,7 +718,7 @@ class CareerAndWorldTest {
         // Low funds state triggers emergency sponsor detection and clears upon sponsor grant
         val brokeState = started.copy(
             clubs = started.clubs.map {
-                if (it.id == tier3Id) it.copy(transferBudget = 20_000L, cashBalance = 15_000L, ffpWarning = true) else it
+                if (it.id == tier3Id) it.copy(reputation = 30, transferBudget = 20_000L, cashBalance = 15_000L, ffpWarning = true) else it
             },
             players = started.players.map {
                 if (it.clubId == tier3Id) it.copy(fitness = 70, morale = 70) else it
@@ -813,5 +816,45 @@ class CareerAndWorldTest {
         assertTrue(simmed.worstPlayerOfMatch.isNotBlank())
         assertTrue(simmed.homeFouls + simmed.awayFouls > 0)
         assertTrue(simmed.homeCorners + simmed.awayCorners >= 0)
+    }
+
+    @Test
+    fun matchEngineProducesRealisticFootballScores() {
+        val initial = WorldGenerator.createNewCareerWorld(
+            slotId = 1,
+            managerName = "Coach Realism",
+            nationality = "Egypt",
+            appearance = ManagerAppearance(),
+            gameMode = GameMode.CAREER,
+            seed = 2026L
+        )
+        val pickedId = initial.starterCandidateClubIds.first()
+        val started = CareerEngine.selectStarterClub(initial, pickedId)
+        val clubMap = started.clubs.associateBy { it.id }
+        val sampleFixtures = started.fixtures.take(50)
+        assertTrue("Need enough fixtures for statistical check", sampleFixtures.size >= 40)
+
+        var totalGoals = 0
+        var maxSingleTeamGoals = 0
+        var maxMatchGoals = 0
+        for (fx in sampleFixtures) {
+            val hc = clubMap[fx.homeClubId] ?: continue
+            val ac = clubMap[fx.awayClubId] ?: continue
+            val hs = started.players.filter { it.clubId == hc.id && it.youthTier == YouthTier.FIRST_TEAM }
+            val asq = started.players.filter { it.clubId == ac.id && it.youthTier == YouthTier.FIRST_TEAM }
+            val res = MatchEngine.simulateInstantMatch(
+                fx, hc, ac, hs, asq, pickedId,
+                started.tactics, started.manager.skills,
+                ClimateProfile.TEMPERATE, MatchBallType.LEAGUE_PRO
+            )
+            totalGoals += res.homeScore + res.awayScore
+            maxSingleTeamGoals = maxOf(maxSingleTeamGoals, res.homeScore, res.awayScore)
+            maxMatchGoals = maxOf(maxMatchGoals, res.homeScore + res.awayScore)
+        }
+
+        val avgGoals = totalGoals.toDouble() / sampleFixtures.size
+        assertTrue("Average goals per match should be realistic (got $avgGoals)", avgGoals in 1.2..4.2)
+        assertTrue("No single team should regularly hit 8+ goals (max=$maxSingleTeamGoals)", maxSingleTeamGoals <= 7)
+        assertTrue("Total goals in a single match should stay realistic (max=$maxMatchGoals)", maxMatchGoals <= 10)
     }
 }

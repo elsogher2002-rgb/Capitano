@@ -102,15 +102,14 @@ private fun FinancesProTab(lang: AppLanguage, career: CareerSaveState, vm: GameV
     val weeklyNet = weeklyIncome - weeklyWages
     val incomeShare = (weeklyIncome.toFloat() / (weeklyIncome + weeklyWages).coerceAtLeast(1L).toFloat()).coerceIn(0.08f, 0.92f)
 
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(14.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        // Left Column: Financial Summary, Weekly Cashflow Breakdown, Budget Reallocation & Tours
+    AdaptiveTwoPane(
+        firstLabel = L10n.text(lang, "المالية", "Cashflow"),
+        secondLabel = L10n.text(lang, "الرعاة", "Sponsors"),
+        firstWeight = 1.05f,
+        secondWeight = 1f,
+        firstContent = { firstMod ->
         LazyColumn(
-            modifier = Modifier.weight(1.05f),
+            modifier = firstMod,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
@@ -203,8 +202,24 @@ private fun FinancesProTab(lang: AppLanguage, career: CareerSaveState, vm: GameV
                             Text("${L10n.text(lang, "الرعاية", "Sponsor")}: +${CareerEngine.formatMoney(weeklySponsor)}", style = MaterialTheme.typography.labelSmall, color = EmeraldFloodlight)
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${L10n.text(lang, "التجارة", "Commercial")}: +${CareerEngine.formatMoney(weeklyCommercial)}", style = MaterialTheme.typography.labelSmall, color = SkyCyan)
-                            Text("${L10n.text(lang, "الرواتب", "Payroll")}: -${CareerEngine.formatMoney(weeklyWages)}", style = MaterialTheme.typography.labelSmall, color = CrimsonRed)
+                            Text("${L10n.text(lang, "التجارة", "Commercial")}: +${CareerEngine.formatMoney(weeklyCommercial)}", style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily), color = SkyCyan)
+                            Text("${L10n.text(lang, "الرواتب", "Payroll")}: -${CareerEngine.formatMoney(weeklyWages)}", style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily), color = CrimsonRed)
+                        }
+                        val wageRatioPct = ((weeklyWages * 100L) / weeklyIncome).toInt().coerceIn(0, 999)
+                        val remainingWeeks = (34 - career.currentWeek).coerceAtLeast(1)
+                        val projectedEosCash = club.cashBalance + weeklyNet * remainingWeeks
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                L10n.text(lang, "الرواتب / الدخل: $wageRatioPct%", "Wage/Revenue: $wageRatioPct%"),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                color = if (wageRatioPct <= 65) EmeraldFloodlight else if (wageRatioPct <= 85) ChampionshipGold else CrimsonRed
+                            )
+                            Text(
+                                L10n.text(lang, "توقع نهاية الموسم: ${CareerEngine.formatMoney(projectedEosCash)}", "EOS Proj: ${CareerEngine.formatMoney(projectedEosCash)}"),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                color = if (projectedEosCash >= 0) SkyCyan else CrimsonRed
+                            )
                         }
                     }
                 }
@@ -256,28 +271,32 @@ private fun FinancesProTab(lang: AppLanguage, career: CareerSaveState, vm: GameV
                 }
             }
         }
-
-        // Right Column: Sponsors & Executive Boardroom
+        },
+        secondContent = { secondMod ->
         LazyColumn(
-            modifier = Modifier.weight(1f),
+            modifier = secondMod,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = PitchCardElevated),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     border = BorderStroke(1.dp, ChampionshipGold.copy(alpha = 0.45f))
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Brush.horizontalGradient(listOf(GoldContainer.copy(alpha = 0.45f), PitchCardElevated)))
+                            .padding(14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 L10n.text(lang, "الراعي الحالي", "Active Sponsor"),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = ChampionshipGold
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ChampionshipGold,
+                                fontWeight = FontWeight.Bold
                             )
                             Text(
                                 club.sponsorName.ifBlank { L10n.text(lang, "بدون راعٍ رسمي", "No Active Sponsor") },
@@ -286,13 +305,17 @@ private fun FinancesProTab(lang: AppLanguage, career: CareerSaveState, vm: GameV
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        Surface(color = EmeraldDim, shape = RoundedCornerShape(10.dp)) {
+                        Surface(
+                            color = EmeraldDim,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, EmeraldFloodlight.copy(alpha = 0.45f))
+                        ) {
                             Text(
                                 "${CareerEngine.formatMoney(club.sponsorIncomePerSeason)}/s",
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFontFamily),
                                 color = EmeraldFloodlight,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             )
                         }
                     }
@@ -343,8 +366,20 @@ private fun FinancesProTab(lang: AppLanguage, career: CareerSaveState, vm: GameV
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(L10n.text(lang, "مجلس الإدارة", "Boardroom"), style = MaterialTheme.typography.titleMedium, color = ChampionshipGold)
-                            Text(securityLabel, style = MaterialTheme.typography.labelSmall, color = securityColor)
+                            Text(L10n.text(lang, "مجلس الإدارة", "Boardroom"), style = MaterialTheme.typography.titleMedium, color = ChampionshipGold, fontWeight = FontWeight.Bold)
+                            Surface(
+                                color = securityColor.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(999.dp),
+                                border = BorderStroke(1.dp, securityColor.copy(alpha = 0.5f))
+                            ) {
+                                Text(
+                                    "$securityLabel • ${club.boardSatisfaction}%",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                    color = securityColor,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                )
+                            }
                         }
                         LinearProgressIndicator(
                             progress = { (club.boardSatisfaction / 100f).coerceIn(0f, 1f) },
@@ -380,7 +415,8 @@ private fun FinancesProTab(lang: AppLanguage, career: CareerSaveState, vm: GameV
                 }
             }
         }
-    }
+        }
+    )
 }
 
 @Composable
@@ -395,36 +431,27 @@ private fun StadiumFacilitiesProTab(lang: AppLanguage, career: CareerSaveState, 
     var stadiumInput by remember(club.stadiumName) { mutableStateOf(club.stadiumName) }
     var ticketPrice by remember(club.ticketPrice) { mutableIntStateOf(club.ticketPrice) }
 
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(14.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        // Left Column: Stadium Visual Hero + Identity/Tickets + Official Match Ball
+    AdaptiveTwoPane(
+        firstLabel = L10n.text(lang, "الاستاد", "Stadium"),
+        secondLabel = L10n.text(lang, "المنشآت", "Facilities"),
+        firstWeight = 1f,
+        secondWeight = 1.05f,
+        firstContent = { firstMod ->
         LazyColumn(
-            modifier = Modifier.weight(1f),
+            modifier = firstMod,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(170.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .border(1.5.dp, ChampionshipGold.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+                CinematicHeroBanner(
+                    drawableRes = R.drawable.img_stadium_hero_1797296946447,
+                    contentDescription = club.stadiumName,
+                    accentColor = ChampionshipGold,
+                    height = 176.dp,
+                    cornerRadius = 18.dp,
+                    scrimTopAlpha = 0.22f,
+                    scrimBottomAlpha = 0.92f,
+                    enableLightSweep = true
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_stadium_hero_1797296946447),
-                        contentDescription = club.stadiumName,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.25f), PitchObsidian.copy(alpha = 0.9f))))
-                    )
                     Row(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
@@ -433,13 +460,14 @@ private fun StadiumFacilitiesProTab(lang: AppLanguage, career: CareerSaveState, 
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        ClubKitBadge(club.primaryColorHex, club.secondaryColorHex, club.kitPattern, club.shortName, size = 46.dp)
+                        ClubKitBadge(club.primaryColorHex, club.secondaryColorHex, club.kitPattern, club.shortName, size = 48.dp)
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(club.stadiumName, style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(club.stadiumName, style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 "${club.stadiumCapacity} • Lvl ${club.stadiumLevel}/5",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = ChampionshipGold
+                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
+                                color = ChampionshipGold,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
@@ -497,10 +525,10 @@ private fun StadiumFacilitiesProTab(lang: AppLanguage, career: CareerSaveState, 
                 }
             }
         }
-
-        // Right Column: Infrastructure Levels & Executive Perks
+        },
+        secondContent = { secondMod ->
         LazyColumn(
-            modifier = Modifier.weight(1.05f),
+            modifier = secondMod,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
@@ -577,7 +605,8 @@ private fun StadiumFacilitiesProTab(lang: AppLanguage, career: CareerSaveState, 
                 }
             }
         }
-    }
+        }
+    )
 }
 
 @Composable
@@ -589,36 +618,61 @@ private fun MuseumAndHallTab(
 ) {
     val club = career.clubs.firstOrNull { it.id == career.activeClubId }
     var successorName by remember { mutableStateOf("") }
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(14.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        // Left Column: Trophy Museum, Manager Dynasty Stats & Club Leaders
-        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    AdaptiveTwoPane(
+        firstLabel = L10n.text(lang, "المتحف", "Museum"),
+        secondLabel = L10n.text(lang, "الأساطير", "Legends"),
+        firstWeight = 1f,
+        secondWeight = 1f,
+        firstContent = { firstMod ->
+        LazyColumn(modifier = firstMod, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(145.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .border(1.dp, ChampionshipGold.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                CinematicHeroBanner(
+                    drawableRes = R.drawable.img_trophy_cabinet_1797296945509,
+                    contentDescription = "Trophy Museum",
+                    accentColor = ChampionshipGold,
+                    height = 172.dp,
+                    cornerRadius = 20.dp,
+                    scrimTopAlpha = 0.22f,
+                    scrimBottomAlpha = 0.92f,
+                    enableLightSweep = true
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_trophy_cabinet_1797296945509),
-                        contentDescription = "Trophy Museum",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
-                    Text(
-                        L10n.text(lang, "المتحف (${club?.museumTrophies?.size ?: 0})", "Museum (${club?.museumTrophies?.size ?: 0})"),
-                        style = MaterialTheme.typography.titleLarge,
+                    Surface(
                         color = ChampionshipGold,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
-                    )
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
+                    ) {
+                        Text(
+                            "${club?.museumTrophies?.size ?: 0}",
+                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFontFamily),
+                            color = Color.Black,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.align(Alignment.BottomStart).padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            L10n.text(lang, "متحف البطولات", "Trophy Museum"),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = ChampionshipGold,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            if ((club?.museumTrophies?.size ?: 0) == 0) {
+                                L10n.text(lang, "حقق أول لقب ليُخلّد هنا باسمك", "Win your first trophy to engrave it here")
+                            } else {
+                                club!!.museumTrophies.takeLast(3).joinToString(" • ") {
+                                    if (lang == AppLanguage.ARABIC) "${it.nameAr} (S${it.season})" else "${it.nameEn} (S${it.season})"
+                                }
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ChalkWhite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
             item {
@@ -682,20 +736,29 @@ private fun MuseumAndHallTab(
                 }
             }
         }
-
-        // Right Column: Hall of Fame, Documentary & Achievements
-        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        },
+        secondContent = { secondMod ->
+        LazyColumn(modifier = secondMod, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { SectionHeader(title = L10n.text(lang, "قاعة المشاهير والأساطير", "Hall of Fame vs Legends")) }
             items(career.hallOfFame) { hof ->
-                Card(colors = CardDefaults.cardColors(containerColor = if (hof.isUser) EmeraldDim else PitchCard)) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = if (hof.isUser) EmeraldDim else PitchCard),
+                    border = BorderStroke(0.8.dp, if (hof.isUser) ChampionshipGold.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.06f)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
                     Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = ChampionshipGold)
                         Spacer(Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(if (lang == AppLanguage.ARABIC) hof.nameAr else hof.nameEn, color = ChalkWhite)
-                            Text("${hof.nationality} • ${hof.era}", style = MaterialTheme.typography.bodyMedium, color = MutedSlate)
+                            Text(if (lang == AppLanguage.ARABIC) hof.nameAr else hof.nameEn, color = ChalkWhite, fontWeight = if (hof.isUser) FontWeight.Bold else FontWeight.Medium)
+                            Text("${hof.nationality} • ${hof.era}", style = MaterialTheme.typography.bodySmall, color = MutedSlate)
                         }
-                        Text("🏆 ${hof.trophies} • ${hof.wins}W", style = MaterialTheme.typography.labelSmall, color = ChampionshipGold)
+                        Text(
+                            "${hof.trophies}T • ${hof.wins}W",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                            color = ChampionshipGold,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }
@@ -737,5 +800,6 @@ private fun MuseumAndHallTab(
                 }
             }
         }
-    }
+        }
+    )
 }

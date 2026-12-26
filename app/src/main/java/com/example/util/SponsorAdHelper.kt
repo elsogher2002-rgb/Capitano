@@ -11,6 +11,8 @@ object SponsorAdHelper {
     const val SOURCE_MAIN_MENU = "MAIN_MENU"
     const val SOURCE_POST_MATCH = "POST_MATCH"
     const val SOURCE_LOW_FUNDS = "LOW_FUNDS"
+    const val SOURCE_QUICK_SIM = "QUICK_SIM"
+    const val SOURCE_SKIP_MATCH = "SKIP_MATCH"
 
     fun openSponsorAdInNewPage(context: Context): Boolean {
         return try {

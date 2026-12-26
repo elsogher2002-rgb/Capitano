@@ -13,8 +13,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.model.*
@@ -162,36 +164,80 @@ fun TransferMarketTab(lang: AppLanguage, career: CareerSaveState, vm: GameViewMo
         )
     }
 
-    Row(modifier = Modifier.fillMaxSize().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Left (62%): Global Search, Multi-Dimensional Filters & Player Cards
-        Column(modifier = Modifier.weight(1.55f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    AdaptiveTwoPane(
+        firstLabel = L10n.text(lang, "البحث", "Market"),
+        secondLabel = L10n.text(lang, "العروض", "Offers"),
+        firstWeight = 1.55f,
+        secondWeight = 0.95f,
+        firstContent = { firstMod ->
+        Column(modifier = firstMod, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val cal = remember(career.currentWeek) { CareerEngine.getSeasonCalendar(career.currentWeek) }
             val windowColor = when {
                 career.isDeadlineDay -> CrimsonRed
                 career.transferWindowOpen -> EmeraldFloodlight
                 else -> ChampionshipGold
             }
-            Surface(
-                color = windowColor.copy(alpha = 0.14f),
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, windowColor.copy(alpha = 0.55f)),
-                modifier = Modifier.fillMaxWidth().testTag("transfer_window_status_banner")
+            CinematicHeroBanner(
+                drawableRes = com.example.R.drawable.img_transfer_desk_hero_1798276606381,
+                contentDescription = L10n.text(lang, "غرفة الصفقات والانتقالات", "Executive Transfer Boardroom"),
+                accentColor = windowColor,
+                height = 92.dp,
+                cornerRadius = 16.dp,
+                scrimTopAlpha = 0.28f,
+                scrimBottomAlpha = 0.90f,
+                enableLightSweep = true,
+                modifier = Modifier.testTag("transfer_window_status_banner")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.Bottom
                 ) {
-                    Text(
-                        when {
-                            career.isDeadlineDay -> L10n.text(lang, "آخر يوم بالميركاتو", "Deadline Day")
-                            career.transferWindowOpen -> L10n.text(lang, "الميركاتو مفتوح • W${career.currentWeek}", "Window Open • W${career.currentWeek}")
-                            else -> L10n.text(lang, "الميركاتو مغلق • الأحرار متاحون", "Window Closed • Free Agents Open")
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = windowColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (career.transferWindowOpen || career.isDeadlineDay) {
+                                LivePulseDot(color = windowColor, size = 5.dp)
+                            }
+                            Text(
+                                "${L10n.text(lang, cal.monthAr, cal.monthEn)} • W${career.currentWeek}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                color = windowColor,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            L10n.text(lang, cal.windowLabelAr, cal.windowLabelEn),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = ChalkWhite,
+                            fontWeight = FontWeight.Black,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (activeClub != null) {
+                        Surface(
+                            color = PitchObsidian.copy(alpha = 0.78f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, ChampionshipGold.copy(alpha = 0.6f))
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                horizontalAlignment = Alignment.End
+                            ) {
+                                Text(
+                                    L10n.text(lang, "ميزانية الصفقات", "BUDGET"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MutedSlate
+                                )
+                                Text(
+                                    CareerEngine.formatMoney(activeClub.transferBudget),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFontFamily),
+                                    color = ChampionshipGold,
+                                    fontWeight = FontWeight.Black
+                                )
+                            }
+                        }
+                    }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -373,12 +419,51 @@ fun TransferMarketTab(lang: AppLanguage, career: CareerSaveState, vm: GameViewMo
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
                 if (pool.isEmpty()) {
                     item {
-                        Card(colors = CardDefaults.cardColors(containerColor = PitchCard), shape = RoundedCornerShape(14.dp)) {
-                            Text(
-                                L10n.text(lang, "لا توجد نتائج", "No results"),
-                                color = MutedSlate,
-                                modifier = Modifier.padding(16.dp)
-                            )
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = PitchCard),
+                            shape = RoundedCornerShape(18.dp),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.SearchOff,
+                                    contentDescription = null,
+                                    tint = MutedSlate,
+                                    modifier = Modifier.size(38.dp)
+                                )
+                                Text(
+                                    L10n.text(lang, "لا توجد نتائج مطابقة", "No matching players"),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = ChalkWhite
+                                )
+                                Text(
+                                    L10n.text(lang, "جرّب تعديل الفلاتر أو مسح البحث", "Try adjusting your filters or clearing the search"),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MutedSlate
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        query = ""
+                                        filterMode = "ALL"
+                                        posFilter = "ALL"
+                                        ageFilter = "ALL"
+                                        leagueFilter = "ALL"
+                                        natFilter = "ALL"
+                                        priceFilter = "ALL"
+                                        heightFilter = "ALL"
+                                        footFilter = "ALL"
+                                        sortMode = "OVR_DESC"
+                                    },
+                                    modifier = Modifier.height(48.dp)
+                                ) {
+                                    Text(L10n.text(lang, "إعادة ضبط الفلاتر", "Reset Filters"))
+                                }
+                            }
                         }
                     }
                 }
@@ -392,16 +477,20 @@ fun TransferMarketTab(lang: AppLanguage, career: CareerSaveState, vm: GameViewMo
                         else -> if (lang == AppLanguage.ARABIC) pClub?.nameAr ?: "" else pClub?.nameEn ?: ""
                     }
                     val priceLabel = if (p.clubId == "FREE_AGENT") "$0" else CareerEngine.formatMoney(p.marketValue)
-                    val trendIcon = when {
-                        p.marketTrend > 0 -> "📈"
-                        p.marketTrend < 0 -> "📉"
-                        else -> ""
+                    val isElite = p.overall >= 84 || p.isLegendCard || p.isWonderkid
+                    val cardAccent = when {
+                        p.isLegendCard -> ChampionshipGold
+                        p.isWonderkid -> SkyCyan
+                        else -> osmPositionLineColor(p.position)
                     }
 
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = PitchCard),
-                        border = BorderStroke(1.dp, osmPositionLineColor(p.position).copy(alpha = 0.35f)),
-                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = if (isElite) PitchCardElevated else PitchCard),
+                        border = BorderStroke(
+                            width = if (isElite) 1.2.dp else 1.dp,
+                            color = cardAccent.copy(alpha = if (isElite) 0.55f else 0.25f)
+                        ),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth().clickable { profilePlayer = p }
                     ) {
                         Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -409,41 +498,67 @@ fun TransferMarketTab(lang: AppLanguage, career: CareerSaveState, vm: GameViewMo
                                 player = p,
                                 primaryClubHex = pClub?.primaryColorHex ?: 0xFF334155,
                                 secondaryClubHex = pClub?.secondaryColorHex ?: 0xFFF5B82E,
-                                size = 46.dp
+                                size = 48.dp
                             )
                             Spacer(Modifier.width(8.dp))
                             PlayerRatingBadge(p)
                             Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Text(
                                         p.name,
-                                        style = MaterialTheme.typography.titleMedium,
+                                        style = MaterialTheme.typography.titleSmall,
                                         color = ChalkWhite,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
                                     )
-                                    if (p.isWonderkid) Text("★", color = ChampionshipGold)
-                                    if (p.isLegendCard) Text("♛", color = ChampionshipGold)
+                                    if (p.isWonderkid) {
+                                        Surface(color = SkyDim, shape = RoundedCornerShape(4.dp)) {
+                                            Text("★", color = SkyCyan, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                                        }
+                                    }
+                                    if (p.isLegendCard) {
+                                        Surface(color = GoldContainer, shape = RoundedCornerShape(4.dp)) {
+                                            Text("ICON", color = ChampionshipGold, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                                        }
+                                    }
                                     if (p.contractYearsLeft <= 1 && p.clubId != "FREE_AGENT" && !p.isLegendCard) {
-                                        Text("1y", style = MaterialTheme.typography.labelSmall, color = ChampionshipGold)
+                                        Surface(color = GoldContainer, shape = RoundedCornerShape(4.dp)) {
+                                            Text("1Y", style = MaterialTheme.typography.labelSmall, color = ChampionshipGold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                                        }
                                     }
                                 }
                                 Text(
                                     "${nationalityFlagCode(p.nationality)} • $clubTitle" +
                                         (pLeague?.let { " • ${if (lang == AppLanguage.ARABIC) it.nameAr else it.nameEn}" } ?: ""),
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MutedSlate,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(
-                                        "${p.age}y • $priceLabel $trendIcon",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = EmeraldFloodlight,
-                                        maxLines = 1
-                                    )
+                                    Surface(
+                                        color = EmeraldDim.copy(alpha = 0.7f),
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            "${p.age}y • $priceLabel",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                            color = EmeraldFloodlight,
+                                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    if (p.marketTrend != 0) {
+                                        Text(
+                                            if (p.marketTrend > 0) "▲" else "▼",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (p.marketTrend > 0) EmeraldFloodlight else CrimsonRed
+                                        )
+                                    }
                                     OsmStatTriad(p)
                                 }
                             }
@@ -451,7 +566,7 @@ fun TransferMarketTab(lang: AppLanguage, career: CareerSaveState, vm: GameViewMo
                                 Icon(
                                     if (inShort) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                                     contentDescription = "Shortlist",
-                                    tint = ChampionshipGold
+                                    tint = if (inShort) ChampionshipGold else MutedSlate
                                 )
                             }
                         }
@@ -459,7 +574,8 @@ fun TransferMarketTab(lang: AppLanguage, career: CareerSaveState, vm: GameViewMo
                 }
             }
         }
-
+        },
+        secondContent = { secondMod ->
         val scoutedTargets = remember(career.scoutReportPlayerIds, career.players) {
             career.scoutReportPlayerIds
                 .mapNotNull { sid -> career.players.firstOrNull { it.id == sid && it.clubId != career.activeClubId && !it.isRetired } }
@@ -469,7 +585,7 @@ fun TransferMarketTab(lang: AppLanguage, career: CareerSaveState, vm: GameViewMo
         val marketContext = LocalContext.current
 
         // Right (38%): Budgets, Window Status, Squad Caps & Incoming Offers
-        LazyColumn(modifier = Modifier.weight(0.95f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(modifier = secondMod, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (activeClub != null) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -683,5 +799,6 @@ fun TransferMarketTab(lang: AppLanguage, career: CareerSaveState, vm: GameViewMo
                 }
             }
         }
-    }
+        }
+    )
 }

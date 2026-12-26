@@ -53,11 +53,11 @@ object WorldCatalog {
             climate = ClimateProfile.HOT, mostTitlesClub = "Al Ahly (44)", topScorerHistory = "Hassan El-Shazly (173)",
             clubs = listOf(
                 ClubSeed("eg_ahly", "الأهلي", "Al Ahly SC", "AHL", 80, 0xFFD81B24, 0xFFFFFFFF, KitPattern.SOLID, "Cairo International Stadium", "Cairo", 75000, "eg_zamalek",
-                    listOf(Triple("Mohamed El Shenawy", Position.GK, 79), Triple("Yasser Ibrahim", Position.CB, 76), Triple("Emam Ashour", Position.CM, 80), Triple("Hussein El Shahat", Position.RW, 78), Triple("Wessam Abou Ali", Position.ST, 79))),
+                    listOf(Triple("Mohamed El Shenawy", Position.GK, 79), Triple("Marwan Attia", Position.CDM, 78), Triple("Emam Ashour", Position.CM, 81), Triple("Ahmed Sayed Zizo", Position.RW, 81), Triple("Wessam Abou Ali", Position.ST, 80))),
                 ClubSeed("eg_zamalek", "الزمالك", "Zamalek SC", "ZAM", 77, 0xFFFFFFFF, 0xFFD81B24, KitPattern.HOOPS, "Cairo International Stadium", "Giza", 75000, "eg_ahly",
-                    listOf(Triple("Mohamed Awad", Position.GK, 75), Triple("Hossam Abdelmaguid", Position.CB, 75), Triple("Abdallah El Said", Position.CAM, 77), Triple("Ahmed Sayed Zizo", Position.RW, 80), Triple("Seifeddine Jaziri", Position.ST, 76))),
+                    listOf(Triple("Hossam Abdelmaguid", Position.CB, 77), Triple("Mahmoud Hamdi El-Wensh", Position.CB, 76), Triple("Ahmed Fattouh", Position.LB, 76), Triple("Mohamed Shehata", Position.CM, 76), Triple("Abdallah El Said", Position.CAM, 76))),
                 ClubSeed("eg_pyramids", "بيراميدز", "Pyramids FC", "PYR", 76, 0xFF1A56DB, 0xFFFFFFFF, KitPattern.SOLID, "30 June Stadium", "Cairo", 30000, null,
-                    listOf(Triple("Ahmed El Shenawy", Position.GK, 76), Triple("Ramadan Sobhi", Position.LW, 77), Triple("Fiston Mayele", Position.ST, 78))),
+                    listOf(Triple("Ahmed El Shenawy", Position.GK, 76), Triple("Mohamed Chibi", Position.RB, 76), Triple("Walid El Karti", Position.CM, 76), Triple("Nasser Maher", Position.CAM, 76), Triple("Fiston Mayele", Position.ST, 79))),
                 ClubSeed("eg_ismaily", "الإسماعيلي", "Ismaily SC", "ISM", 65, 0xFFFACC15, 0xFF1D4ED8, KitPattern.SOLID, "Ismailia Stadium", "Ismailia", 18500, "eg_masry"),
                 ClubSeed("eg_masry", "المصري البورسعيدي", "Al Masry SC", "MAS", 68, 0xFF15803D, 0xFFFFFFFF, KitPattern.SOLID, "Suez Canal Stadium", "Port Said", 22000, "eg_ismaily"),
                 ClubSeed("eg_ittihad_alex", "الاتحاد السكندري", "Al Ittihad Alex", "ITH", 65, 0xFF166534, 0xFFFFFFFF, KitPattern.VERTICAL_STRIPES, "Alexandria Stadium", "Alexandria", 20000, "eg_smouha"),
@@ -113,13 +113,13 @@ object WorldCatalog {
             climate = ClimateProfile.HOT, mostTitlesClub = "Al Hilal (19)", topScorerHistory = "Majed Abdullah (189)",
             clubs = listOf(
                 ClubSeed("sa_hilal", "الهلال", "Al Hilal SFC", "HIL", 85, 0xFF0055B8, 0xFFFFFFFF, KitPattern.SOLID, "Kingdom Arena", "Riyadh", 30000, "sa_nassr",
-                    listOf(Triple("Yassine Bounou", Position.GK, 84), Triple("Kalidou Koulibaly", Position.CB, 83), Triple("Ruben Neves", Position.CDM, 84), Triple("Sergej Milinkovic-Savic", Position.CM, 85), Triple("Salem Al-Dawsari", Position.LW, 81), Triple("Aleksandar Mitrovic", Position.ST, 85))),
+                    listOf(Triple("Yassine Bounou", Position.GK, 85), Triple("Theo Hernandez", Position.LB, 86), Triple("Ruben Neves", Position.CDM, 85), Triple("Sergej Milinkovic-Savic", Position.CM, 85), Triple("Ollie Watkins", Position.ST, 85))),
                 ClubSeed("sa_nassr", "النصر", "Al Nassr FC", "NAS", 84, 0xFFFACC15, 0xFF1E3A8A, KitPattern.SOLID, "Al-Awwal Park", "Riyadh", 25000, "sa_hilal",
-                    listOf(Triple("Aymeric Laporte", Position.CB, 83), Triple("Marcelo Brozovic", Position.CDM, 83), Triple("Sadio Mane", Position.LW, 83), Triple("Cristiano Ronaldo", Position.ST, 86))),
+                    listOf(Triple("Mohamed Simakan", Position.CB, 82), Triple("Inigo Martinez", Position.CB, 82), Triple("Kingsley Coman", Position.RW, 83), Triple("Sadio Mane", Position.LW, 82), Triple("Cristiano Ronaldo", Position.ST, 85))),
                 ClubSeed("sa_ittihad", "الاتحاد", "Al Ittihad Club", "ITT", 83, 0xFFFACC15, 0xFF111827, KitPattern.VERTICAL_STRIPES, "King Abdullah Sports City", "Jeddah", 62000, "sa_ahli",
-                    listOf(Triple("N'Golo Kante", Position.CDM, 84), Triple("Fabinho", Position.CDM, 82), Triple("Moussa Diaby", Position.RW, 83), Triple("Karim Benzema", Position.ST, 85))),
+                    listOf(Triple("Predrag Rajkovic", Position.GK, 80), Triple("Richard Rios", Position.CM, 81), Triple("Houssem Aouar", Position.CAM, 80), Triple("Steven Bergwijn", Position.LW, 80))),
                 ClubSeed("sa_ahli", "الأهلي السعودي", "Al Ahli Saudi", "AHL", 82, 0xFF047857, 0xFFFFFFFF, KitPattern.SOLID, "Prince Abdullah Al-Faisal", "Jeddah", 27000, "sa_ittihad",
-                    listOf(Triple("Edouard Mendy", Position.GK, 81), Triple("Franck Kessie", Position.CM, 82), Triple("Riyad Mahrez", Position.RW, 84), Triple("Ivan Toney", Position.ST, 82))),
+                    listOf(Triple("Edouard Mendy", Position.GK, 81), Triple("Roger Ibanez", Position.CB, 81), Triple("Francisco Trincao", Position.RW, 83), Triple("Galeno", Position.LW, 81), Triple("Ivan Toney", Position.ST, 83))),
                 ClubSeed("sa_qadsiah", "القادسية", "Al Qadsiah", "QAD", 76, 0xFFDC2626, 0xFFFACC15, KitPattern.SOLID, "Prince Saud bin Jalawi", "Khobar", 15000),
                 ClubSeed("sa_shabab", "الشباب", "Al Shabab FC", "SHA", 75, 0xFF111827, 0xFFFFFFFF, KitPattern.SOLID, "Al Shabab Club Stadium", "Riyadh", 15000),
                 ClubSeed("sa_ettifaq", "الاتفاق", "Al Ettifaq", "ETT", 73, 0xFF15803D, 0xFFDC2626, KitPattern.HALVES, "EGO Stadium", "Dammam", 15000),
@@ -168,21 +168,21 @@ object WorldCatalog {
             climate = ClimateProfile.RAINY, mostTitlesClub = "Man United (20)", topScorerHistory = "Alan Shearer (260)",
             clubs = listOf(
                 ClubSeed("en_liv", "ليفربول", "Liverpool FC", "LIV", 92, 0xFFC8102E, 0xFFFFFFFF, KitPattern.SOLID, "Anfield", "Liverpool", 61276, "en_mci",
-                    listOf(Triple("Alisson Becker", Position.GK, 89), Triple("Virgil van Dijk", Position.CB, 89), Triple("Trent Alexander-Arnold", Position.RB, 86), Triple("Alexis Mac Allister", Position.CM, 86), Triple("Mohamed Salah", Position.RW, 90), Triple("Darwin Nunez", Position.ST, 83))),
+                    listOf(Triple("Alisson Becker", Position.GK, 88), Triple("Virgil van Dijk", Position.CB, 88), Triple("Alexis Mac Allister", Position.CM, 87), Triple("Florian Wirtz", Position.CAM, 90), Triple("Alexander Isak", Position.ST, 89))),
                 ClubSeed("en_mci", "مانشستر سيتي", "Manchester City", "MCI", 93, 0xFF6CABDD, 0xFFFFFFFF, KitPattern.SOLID, "Etihad Stadium", "Manchester", 53400, "en_liv",
-                    listOf(Triple("Ederson", Position.GK, 88), Triple("Ruben Dias", Position.CB, 88), Triple("Rodri", Position.CDM, 91), Triple("Kevin De Bruyne", Position.CAM, 89), Triple("Phil Foden", Position.RW, 88), Triple("Erling Haaland", Position.ST, 91))),
+                    listOf(Triple("Gianluigi Donnarumma", Position.GK, 89), Triple("Ruben Dias", Position.CB, 88), Triple("Josko Gvardiol", Position.LB, 86), Triple("Phil Foden", Position.RW, 89), Triple("Erling Haaland", Position.ST, 92))),
                 ClubSeed("en_ars", "أرسنال", "Arsenal FC", "ARS", 90, 0xFFEF0107, 0xFFFFFFFF, KitPattern.SOLID, "Emirates Stadium", "London", 60704, "en_tot",
-                    listOf(Triple("William Saliba", Position.CB, 88), Triple("Declan Rice", Position.CDM, 87), Triple("Martin Odegaard", Position.CAM, 89), Triple("Bukayo Saka", Position.RW, 88))),
+                    listOf(Triple("William Saliba", Position.CB, 89), Triple("Gabriel Magalhaes", Position.CB, 87), Triple("Declan Rice", Position.CDM, 88), Triple("Martin Odegaard", Position.CAM, 89), Triple("Bukayo Saka", Position.RW, 89))),
                 ClubSeed("en_che", "تشيلسي", "Chelsea FC", "CHE", 86, 0xFF034694, 0xFFFFFFFF, KitPattern.SOLID, "Stamford Bridge", "London", 40341, "en_ars",
-                    listOf(Triple("Moises Caicedo", Position.CDM, 83), Triple("Cole Palmer", Position.CAM, 87), Triple("Nicolas Jackson", Position.ST, 81))),
+                    listOf(Triple("Emiliano Martinez", Position.GK, 87), Triple("Reece James", Position.RB, 85), Triple("Moises Caicedo", Position.CDM, 86), Triple("Cole Palmer", Position.CAM, 89))),
                 ClubSeed("en_mun", "مانشستر يونايتد", "Manchester United", "MUN", 86, 0xFFDA291C, 0xFF111827, KitPattern.SOLID, "Old Trafford", "Manchester", 74310, "en_mci",
-                    listOf(Triple("Bruno Fernandes", Position.CAM, 87), Triple("Kobbie Mainoo", Position.CM, 81), Triple("Marcus Rashford", Position.LW, 82))),
+                    listOf(Triple("Matthijs de Ligt", Position.CB, 84), Triple("Bruno Fernandes", Position.CAM, 87), Triple("Bryan Mbeumo", Position.RW, 84), Triple("Matheus Cunha", Position.CAM, 84))),
                 ClubSeed("en_tot", "توتنهام", "Tottenham Hotspur", "TOT", 84, 0xFFFFFFFF, 0xFF132257, KitPattern.SOLID, "Tottenham Hotspur Stadium", "London", 62850, "en_ars",
-                    listOf(Triple("Son Heung-min", Position.LW, 87), Triple("James Maddison", Position.CAM, 84))),
+                    listOf(Triple("Guglielmo Vicario", Position.GK, 84), Triple("James Maddison", Position.CAM, 85), Triple("Dejan Kulusevski", Position.RW, 85), Triple("Mohammed Kudus", Position.RW, 85), Triple("Omar Marmoush", Position.ST, 86))),
                 ClubSeed("en_new", "نيوكاسل يونايتد", "Newcastle United", "NEW", 84, 0xFF111827, 0xFFFFFFFF, KitPattern.VERTICAL_STRIPES, "St James' Park", "Newcastle", 52305, null,
-                    listOf(Triple("Bruno Guimaraes", Position.CM, 85), Triple("Alexander Isak", Position.ST, 86))),
+                    listOf(Triple("Nick Pope", Position.GK, 82), Triple("Sandro Tonali", Position.CDM, 85), Triple("Joelinton", Position.CM, 83), Triple("Harvey Barnes", Position.LW, 83))),
                 ClubSeed("en_avl", "أستون فيلا", "Aston Villa", "AVL", 83, 0xFF670E36, 0xFF95BFE5, KitPattern.SOLID, "Villa Park", "Birmingham", 42657, null,
-                    listOf(Triple("Emiliano Martinez", Position.GK, 87), Triple("Ollie Watkins", Position.ST, 85))),
+                    listOf(Triple("Zion Suzuki", Position.GK, 81), Triple("Pau Torres", Position.CB, 83), Triple("Youri Tielemans", Position.CM, 84), Triple("Nicolas Jackson", Position.ST, 83))),
                 ClubSeed("en_bha", "برايتون", "Brighton & Hove Albion", "BHA", 80, 0xFF0057B8, 0xFFFFFFFF, KitPattern.VERTICAL_STRIPES, "Amex Stadium", "Brighton", 31800),
                 ClubSeed("en_whu", "وست هام", "West Ham United", "WHU", 79, 0xFF7A263A, 0xFF1BB1E7, KitPattern.SOLID, "London Stadium", "London", 62500)
             )
@@ -227,13 +227,13 @@ object WorldCatalog {
             climate = ClimateProfile.TEMPERATE, mostTitlesClub = "Real Madrid (36)", topScorerHistory = "Lionel Messi (474)",
             clubs = listOf(
                 ClubSeed("es_rma", "ريال مدريد", "Real Madrid", "RMA", 95, 0xFFFFFFFF, 0xFFF5B82E, KitPattern.SOLID, "Santiago Bernabeu", "Madrid", 85000, "es_fcb",
-                    listOf(Triple("Thibaut Courtois", Position.GK, 89), Triple("Antonio Rudiger", Position.CB, 88), Triple("Federico Valverde", Position.CM, 88), Triple("Jude Bellingham", Position.CAM, 90), Triple("Vinicius Junior", Position.LW, 91), Triple("Kylian Mbappe", Position.ST, 92))),
+                    listOf(Triple("Thibaut Courtois", Position.GK, 89), Triple("Federico Valverde", Position.CM, 89), Triple("Jude Bellingham", Position.CAM, 91), Triple("Vinicius Junior", Position.LW, 91), Triple("Kylian Mbappe", Position.ST, 93))),
                 ClubSeed("es_fcb", "برشلونة", "FC Barcelona", "BAR", 92, 0xFF004D98, 0xFFA50044, KitPattern.VERTICAL_STRIPES, "Spotify Camp Nou", "Barcelona", 99354, "es_rma",
-                    listOf(Triple("Ronald Araujo", Position.CB, 86), Triple("Pedri", Position.CM, 87), Triple("Gavi", Position.CM, 84), Triple("Lamine Yamal", Position.RW, 87), Triple("Raphinha", Position.LW, 86), Triple("Robert Lewandowski", Position.ST, 88))),
+                    listOf(Triple("Jules Kounde", Position.RB, 86), Triple("Rodri", Position.CDM, 90), Triple("Pedri", Position.CM, 89), Triple("Lamine Yamal", Position.RW, 90), Triple("Raphinha", Position.LW, 88))),
                 ClubSeed("es_atm", "أتلتيكو مدريد", "Atletico Madrid", "ATM", 87, 0xFFCB3524, 0xFFFFFFFF, KitPattern.VERTICAL_STRIPES, "Metropolitano", "Madrid", 70460, "es_rma",
-                    listOf(Triple("Jan Oblak", Position.GK, 88), Triple("Antoine Griezmann", Position.CAM, 87), Triple("Julian Alvarez", Position.ST, 86))),
+                    listOf(Triple("Jan Oblak", Position.GK, 87), Triple("Cristian Romero", Position.CB, 86), Triple("Alex Grimaldo", Position.LB, 86), Triple("Alex Baena", Position.CAM, 85), Triple("Julian Alvarez", Position.ST, 88))),
                 ClubSeed("es_ath", "أتلتيك بلباو", "Athletic Club", "ATH", 82, 0xFFEE2523, 0xFFFFFFFF, KitPattern.VERTICAL_STRIPES, "San Mames", "Bilbao", 53289, null,
-                    listOf(Triple("Unai Simon", Position.GK, 84), Triple("Nico Williams", Position.LW, 86))),
+                    listOf(Triple("Unai Simon", Position.GK, 85), Triple("Dani Vivian", Position.CB, 83), Triple("Oihan Sancet", Position.CAM, 83), Triple("Nico Williams", Position.LW, 87))),
                 ClubSeed("es_rso", "ريال سوسيداد", "Real Sociedad", "RSO", 81, 0xFF0067B1, 0xFFFFFFFF, KitPattern.VERTICAL_STRIPES, "Reale Arena", "San Sebastian", 39500),
                 ClubSeed("es_vil", "فياريال", "Villarreal CF", "VIL", 80, 0xFFFACC15, 0xFF1D4ED8, KitPattern.SOLID, "La Ceramica", "Villarreal", 23000),
                 ClubSeed("es_bet", "ريال بيتيس", "Real Betis", "BET", 79, 0xFF0BB363, 0xFFFFFFFF, KitPattern.VERTICAL_STRIPES, "Benito Villamarin", "Seville", 60721, "es_sev"),
@@ -276,15 +276,15 @@ object WorldCatalog {
             climate = ClimateProfile.TEMPERATE, mostTitlesClub = "Juventus (36)", topScorerHistory = "Silvio Piola (274)",
             clubs = listOf(
                 ClubSeed("it_int", "إنتر ميلان", "Inter Milan", "INT", 90, 0xFF010E80, 0xFF111827, KitPattern.VERTICAL_STRIPES, "San Siro", "Milan", 75817, "it_mil",
-                    listOf(Triple("Alessandro Bastoni", Position.CB, 87), Triple("Nicolo Barella", Position.CM, 87), Triple("Lautaro Martinez", Position.ST, 89))),
+                    listOf(Triple("Alessandro Bastoni", Position.CB, 88), Triple("Federico Dimarco", Position.LB, 86), Triple("Nicolo Barella", Position.CM, 88), Triple("Hakan Calhanoglu", Position.CDM, 86), Triple("Lautaro Martinez", Position.ST, 89))),
                 ClubSeed("it_mil", "إيه سي ميلان", "AC Milan", "MIL", 87, 0xFFFB090B, 0xFF111827, KitPattern.VERTICAL_STRIPES, "San Siro", "Milan", 75817, "it_int",
-                    listOf(Triple("Mike Maignan", Position.GK, 87), Triple("Theo Hernandez", Position.LB, 87), Triple("Rafael Leao", Position.LW, 86))),
+                    listOf(Triple("Mike Maignan", Position.GK, 87), Triple("Tijjani Reijnders", Position.CM, 86), Triple("Christian Pulisic", Position.RW, 85), Triple("Luka Modric", Position.CM, 83), Triple("Adrien Rabiot", Position.CM, 83))),
                 ClubSeed("it_juv", "يوفنتوس", "Juventus FC", "JUV", 87, 0xFFFFFFFF, 0xFF111827, KitPattern.VERTICAL_STRIPES, "Allianz Stadium", "Turin", 41507, "it_int",
-                    listOf(Triple("Bremer", Position.CB, 86), Triple("Kenan Yildiz", Position.CAM, 81), Triple("Dusan Vlahovic", Position.ST, 85))),
+                    listOf(Triple("Bremer", Position.CB, 86), Triple("Kenan Yildiz", Position.CAM, 84), Triple("Dusan Vlahovic", Position.ST, 84))),
                 ClubSeed("it_nap", "نابولي", "SSC Napoli", "NAP", 85, 0xFF12A0D7, 0xFFFFFFFF, KitPattern.SOLID, "Diego Maradona Stadium", "Naples", 54726, null,
-                    listOf(Triple("Khvicha Kvaratskhelia", Position.LW, 86), Triple("Romelu Lukaku", Position.ST, 83))),
+                    listOf(Triple("Kevin De Bruyne", Position.CAM, 86), Triple("Scott McTominay", Position.CM, 85), Triple("Stanislav Lobotka", Position.CDM, 84))),
                 ClubSeed("it_rom", "روما", "AS Roma", "ROM", 82, 0xFF8E1F2F, 0xFFF0BC42, KitPattern.SOLID, "Stadio Olimpico", "Rome", 70634, "it_laz",
-                    listOf(Triple("Paulo Dybala", Position.CAM, 86))),
+                    listOf(Triple("Mile Svilar", Position.GK, 82), Triple("Manu Kone", Position.CM, 83), Triple("Paulo Dybala", Position.CAM, 85), Triple("Artem Dovbyk", Position.ST, 83))),
                 ClubSeed("it_laz", "لاتسيو", "SS Lazio", "LAZ", 81, 0xFF87D8F7, 0xFFFFFFFF, KitPattern.SOLID, "Stadio Olimpico", "Rome", 70634, "it_rom")
             )
         ),
@@ -323,15 +323,15 @@ object WorldCatalog {
             climate = ClimateProfile.SNOWY, mostTitlesClub = "Bayern Munich (33)", topScorerHistory = "Gerd Muller (365)",
             clubs = listOf(
                 ClubSeed("de_bay", "بايرن ميونخ", "Bayern Munich", "BAY", 92, 0xFFDC052D, 0xFFFFFFFF, KitPattern.SOLID, "Allianz Arena", "Munich", 75024, "de_bvb",
-                    listOf(Triple("Manuel Neuer", Position.GK, 87), Triple("Joshua Kimmich", Position.CDM, 87), Triple("Jamal Musiala", Position.CAM, 89), Triple("Harry Kane", Position.ST, 90))),
+                    listOf(Triple("Manuel Neuer", Position.GK, 85), Triple("Joshua Kimmich", Position.CDM, 88), Triple("Michael Olise", Position.RW, 87), Triple("Jamal Musiala", Position.CAM, 90), Triple("Harry Kane", Position.ST, 91))),
                 ClubSeed("de_bvb", "بوروسيا دورتموند", "Borussia Dortmund", "BVB", 86, 0xFFFDE100, 0xFF111827, KitPattern.SOLID, "Signal Iduna Park", "Dortmund", 81365, "de_bay",
-                    listOf(Triple("Gregor Kobel", Position.GK, 87), Triple("Julian Brandt", Position.CAM, 84), Triple("Serhou Guirassy", Position.ST, 85))),
+                    listOf(Triple("Gregor Kobel", Position.GK, 87), Triple("Nico Schlotterbeck", Position.CB, 85), Triple("Serhou Guirassy", Position.ST, 86))),
                 ClubSeed("de_lev", "باير ليفركوزن", "Bayer Leverkusen", "LEV", 88, 0xFFE32221, 0xFF111827, KitPattern.SOLID, "BayArena", "Leverkusen", 30210, null,
-                    listOf(Triple("Granit Xhaka", Position.CDM, 86), Triple("Florian Wirtz", Position.CAM, 89))),
+                    listOf(Triple("Edmond Tapsoba", Position.CB, 83), Triple("Malik Tillman", Position.CAM, 83), Triple("Moussa Diaby", Position.RW, 84), Triple("Patrik Schick", Position.ST, 83))),
                 ClubSeed("de_rbl", "لايبزيغ", "RB Leipzig", "RBL", 84, 0xFFFFFFFF, 0xFFDD0741, KitPattern.SOLID, "Red Bull Arena", "Leipzig", 47069),
                 ClubSeed("de_stu", "شتوتغارت", "VfB Stuttgart", "STU", 81, 0xFFFFFFFF, 0xFFE32219, KitPattern.HOOPS, "MHPArena", "Stuttgart", 60058),
                 ClubSeed("de_fra", "آينتراخت فرانكفورت", "Eintracht Frankfurt", "SGE", 81, 0xFFE1000F, 0xFF111827, KitPattern.VERTICAL_STRIPES, "Deutsche Bank Park", "Frankfurt", 58000, null,
-                    listOf(Triple("Omar Marmoush", Position.ST, 85)))
+                    listOf(Triple("Hugo Larsson", Position.CM, 81), Triple("Kevin Trapp", Position.GK, 79))),
             )
         ),
         LeagueSeed(
@@ -369,7 +369,7 @@ object WorldCatalog {
             climate = ClimateProfile.TEMPERATE, mostTitlesClub = "PSG (12)", topScorerHistory = "Delio Onnis (299)",
             clubs = listOf(
                 ClubSeed("fr_psg", "باريس سان جيرمان", "Paris Saint-Germain", "PSG", 91, 0xFF004170, 0xFFDA291C, KitPattern.SOLID, "Parc des Princes", "Paris", 47929, "fr_om",
-                    listOf(Triple("Gianluigi Donnarumma", Position.GK, 88), Triple("Achraf Hakimi", Position.RB, 87), Triple("Vitinha", Position.CM, 86), Triple("Ousmane Dembele", Position.RW, 87))),
+                    listOf(Triple("Achraf Hakimi", Position.RB, 88), Triple("Vitinha", Position.CM, 88), Triple("Ousmane Dembele", Position.RW, 88), Triple("Khvicha Kvaratskhelia", Position.LW, 87))),
                 ClubSeed("fr_om", "أولمبيك مارسيليا", "Olympique Marseille", "OM", 82, 0xFFFFFFFF, 0xFF2FAEE0, KitPattern.SOLID, "Orange Velodrome", "Marseille", 67394, "fr_psg"),
                 ClubSeed("fr_ol", "أولمبيك ليون", "Olympique Lyonnais", "OL", 81, 0xFFFFFFFF, 0xFF1D4ED8, KitPattern.DIAGONAL_SASH, "Groupama Stadium", "Lyon", 59186),
                 ClubSeed("fr_asm", "موناكو", "AS Monaco", "ASM", 83, 0xFFE51937, 0xFFFFFFFF, KitPattern.DIAGONAL_SASH, "Stade Louis II", "Monaco", 18523),
@@ -467,10 +467,11 @@ object WorldCatalog {
             climate = ClimateProfile.SNOWY, mostTitlesClub = "Galatasaray (24)", topScorerHistory = "Hakan Sukur (249)",
             clubs = listOf(
                 ClubSeed("tr_gal", "غلطة سراي", "Galatasaray SK", "GAL", 83, 0xFFA90432, 0xFFFDB912, KitPattern.HALVES, "RAMS Park", "Istanbul", 52280, "tr_fen",
-                    listOf(Triple("Victor Osimhen", Position.ST, 88), Triple("Mauro Icardi", Position.ST, 84))),
+                    listOf(Triple("Victor Osimhen", Position.ST, 89), Triple("Rafael Leao", Position.LW, 86), Triple("Leroy Sane", Position.RW, 83), Triple("Mauro Icardi", Position.ST, 83))),
                 ClubSeed("tr_fen", "فنربخشة", "Fenerbahçe SK", "FEN", 82, 0xFF002D72, 0xFFFDE000, KitPattern.VERTICAL_STRIPES, "Sukru Saracoglu", "Istanbul", 47834, "tr_gal"),
                 ClubSeed("tr_bes", "بشكتاش", "Beşiktaş JK", "BES", 78, 0xFF111827, 0xFFFFFFFF, KitPattern.VERTICAL_STRIPES, "Tupras Stadium", "Istanbul", 42590),
-                ClubSeed("tr_tra", "طرابزون سبور", "Trabzonspor", "TRA", 76, 0xFF800020, 0xFF38BDF8, KitPattern.VERTICAL_STRIPES, "Papara Park", "Trabzon", 40782)
+                ClubSeed("tr_tra", "طرابزون سبور", "Trabzonspor", "TRA", 76, 0xFF800020, 0xFF38BDF8, KitPattern.VERTICAL_STRIPES, "Papara Park", "Trabzon", 40782, null,
+                    listOf(Triple("Mohamed Salah", Position.RW, 88), Triple("Fabinho", Position.CDM, 81), Triple("Simon Banza", Position.ST, 79)))
             )
         ),
         LeagueSeed(
@@ -496,7 +497,7 @@ object WorldCatalog {
                 ClubSeed("pt_ben", "بنفيكا", "SL Benfica", "BEN", 84, 0xFFE30613, 0xFFFFFFFF, KitPattern.SOLID, "Estadio da Luz", "Lisbon", 64642, "pt_scp"),
                 ClubSeed("pt_por", "بورتو", "FC Porto", "POR", 84, 0xFF00428C, 0xFFFFFFFF, KitPattern.VERTICAL_STRIPES, "Estadio do Dragao", "Porto", 50033, "pt_ben"),
                 ClubSeed("pt_scp", "سبورتينغ لشبونة", "Sporting CP", "SCP", 85, 0xFF008057, 0xFFFFFFFF, KitPattern.HOOPS, "Jose Alvalade", "Lisbon", 50095, "pt_ben",
-                    listOf(Triple("Viktor Gyokeres", Position.ST, 87))),
+                    listOf(Triple("Zeno Debast", Position.CB, 81), Triple("Fotis Ioannidis", Position.ST, 80), Triple("Luis Suarez (COL)", Position.ST, 80))),
                 ClubSeed("pt_bra", "سبورتينغ براغا", "SC Braga", "BRA", 77, 0xFFDC2626, 0xFFFFFFFF, KitPattern.SOLID, "Municipal de Braga", "Braga", 30286)
             )
         ),
@@ -538,7 +539,7 @@ object WorldCatalog {
             climate = ClimateProfile.TEMPERATE, mostTitlesClub = "Club América / LA Galaxy", topScorerHistory = "Chris Wondolowski",
             clubs = listOf(
                 ClubSeed("na_mia", "إنتر ميامي", "Inter Miami CF", "MIA", 79, 0xFFF472B6, 0xFF111827, KitPattern.SOLID, "Chase Stadium", "Miami", 21550, "na_lafc",
-                    listOf(Triple("Lionel Messi", Position.CAM, 89), Triple("Luis Suarez", Position.ST, 82))),
+                    listOf(Triple("Lionel Messi", Position.CAM, 88), Triple("Rodrigo De Paul", Position.CM, 83), Triple("Luis Suarez", Position.ST, 80))),
                 ClubSeed("na_lafc", "لوس أنجلوس إف سي", "LAFC", "LAF", 77, 0xFF111827, 0xFFF5B82E, KitPattern.SOLID, "BMO Stadium", "Los Angeles", 22000, "na_mia"),
                 ClubSeed("na_ame", "كلوب أمريكا", "Club América", "AME", 78, 0xFFFACC15, 0xFF1E3A8A, KitPattern.SOLID, "Estadio Azteca", "Mexico City", 87523),
                 ClubSeed("na_mon", "مونتيري", "CF Monterrey", "MTY", 77, 0xFF1E3A8A, 0xFFFFFFFF, KitPattern.VERTICAL_STRIPES, "Estadio BBVA", "Monterrey", 53500)

@@ -52,7 +52,7 @@ object WorldGenerator {
         var playerCounter = 1
         val usedPlayerNames = mutableSetOf<String>()
 
-        for (lSeed in WorldCatalog.leagues) {
+        for (lSeed in WorldCatalog.leagues.filter { it.tier == 1 }) {
             val clubIds = lSeed.clubs.map { it.id }.toMutableList()
             for (cSeed in lSeed.clubs) {
                 val baseBudget = when {
@@ -218,6 +218,9 @@ object WorldGenerator {
 
             // Build initial standings & round-robin fixtures
             val standings = clubIds.map { StandingRow(clubId = it) }
+            val maxClubForeign = clubIds.maxOfOrNull { cid ->
+                players.count { it.clubId == cid && it.isForeign && it.youthTier == YouthTier.FIRST_TEAM }
+            } ?: 0
             leagues.add(
                 League(
                     id = lSeed.id,
@@ -227,13 +230,13 @@ object WorldGenerator {
                     continent = lSeed.continent,
                     tier = lSeed.tier,
                     reputation = lSeed.rep,
-                    foreignPlayerLimit = lSeed.foreignLimit,
+                    foreignPlayerLimit = max(lSeed.foreignLimit, maxClubForeign + 2),
                     prizeFirst = lSeed.prizeFirst,
                     prizePerRank = max(25_000L, lSeed.prizeFirst / 12),
-                    promotionSpots = lSeed.promo,
-                    relegationSpots = lSeed.releg,
-                    promotedToLeagueId = lSeed.promoTo,
-                    relegatedToLeagueId = lSeed.relegTo,
+                    promotionSpots = 0,
+                    relegationSpots = 0,
+                    promotedToLeagueId = null,
+                    relegatedToLeagueId = null,
                     cupNameAr = lSeed.cupAr,
                     cupNameEn = lSeed.cupEn,
                     superCupNameAr = lSeed.superAr,
@@ -332,7 +335,7 @@ object WorldGenerator {
         var starterCandidates: List<String> = emptyList()
 
         if (gameMode == GameMode.CREATE_CLUB) {
-            val targetLeague = leagues.firstOrNull { it.id == "egy_3" } ?: leagues.last()
+            val targetLeague = leagues.firstOrNull { it.id == "egy_1" } ?: leagues.first()
             val newClubId = "custom_club_${seed % 10000}"
             val customClub = Club(
                 id = newClubId,
@@ -347,15 +350,15 @@ object WorldGenerator {
                 kitPattern = customPattern,
                 stadiumName = "$customClubCity Arena",
                 stadiumCity = customClubCity,
-                stadiumCapacity = 8500,
-                reputation = 26,
-                transferBudget = 160_000L,
-                wageBudget = 18_000L,
-                cashBalance = 220_000L,
-                boardExpectationAr = "الصعود من الدرجة الثالثة وبناء نادي تاريخي",
-                boardExpectationEn = "Earn promotion from Tier 3 & build a dynasty",
+                stadiumCapacity = 18500,
+                reputation = 58,
+                transferBudget = 1_500_000L,
+                wageBudget = 120_000L,
+                cashBalance = 1_900_000L,
+                boardExpectationAr = "تقديم موسم قوي في الدوري الممتاز وبناء نادي تاريخي",
+                boardExpectationEn = "Compete in the Top Division & build a dynasty",
                 sponsorName = "Founder Partners",
-                sponsorIncomePerSeason = 90_000L
+                sponsorIncomePerSeason = 350_000L
             )
             clubs.add(customClub)
             val idxL = leagues.indexOfFirst { it.id == targetLeague.id }
@@ -367,18 +370,16 @@ object WorldGenerator {
                 val nat = RealPlayerDatabase.resolveNationality(targetLeague.country, targetLeague.continent, false, rng)
                 val pName = RealPlayerDatabase.generateAuthenticName(nat, usedPlayerNames, rng)
                 players.add(
-                    buildPlayer("custom_p_$i", pName, nat, targetLeague.continent, pos, rng.nextInt(52, 60), newClubId, customClubName, i + 1, rng.nextInt(18, 28), false, rng)
+                    buildPlayer("custom_p_$i", pName, nat, targetLeague.continent, pos, rng.nextInt(62, 70), newClubId, customClubName, i + 1, rng.nextInt(18, 28), false, rng)
                 )
             }
             activeClubId = newClubId
             hasSelectedStarter = true
         } else {
-            // Requirement 21: Pick EXACTLY 3 random weak/small clubs (reputation <= 34, tier 3!)
-            val weakPool = clubs.filter { it.reputation <= 34 }.shuffled(rng)
-            starterCandidates = weakPool.take(3).map { it.id }
+            // Expose ALL Tier 1 clubs so the player can freely pick whichever club they love
+            starterCandidates = clubs.map { it.id }
             if (gameMode == GameMode.CHALLENGE) {
-                // In Challenge mode, assign a struggling club immediately
-                activeClubId = starterCandidates.firstOrNull() ?: clubs.first().id
+                activeClubId = clubs.minByOrNull { it.reputation }?.id ?: clubs.first().id
                 hasSelectedStarter = true
             }
         }

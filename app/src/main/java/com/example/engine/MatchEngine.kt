@@ -202,10 +202,39 @@ object MatchEngine {
 
         if (state.isUserHome) homePower += tacticBonus * halfTimeBoost else awayPower += tacticBonus * halfTimeBoost
 
-        // Opponent AI adapts if losing after 60'
-        if (nextMin >= 60) {
-            if (state.isUserHome && state.awayScore < state.homeScore) awayPower += 2.2
-            if (!state.isUserHome && state.homeScore < state.awayScore) homePower += 2.2
+        // Adaptive Opponent AI Brain: thinks and shifts plan live based on scoreboard & time!
+        var aiTacticalShiftEvent: MatchEvent? = null
+        val userScoreNow = if (state.isUserHome) state.homeScore else state.awayScore
+        val oppScoreNow = if (state.isUserHome) state.awayScore else state.homeScore
+        val oppClubNow = if (state.isUserHome) awayClub else homeClub
+        if (nextMin >= 56) {
+            if (oppScoreNow < userScoreNow) {
+                if (state.isUserHome) awayPower += 2.6 else homePower += 2.6
+                if (nextMin == 56 || (nextMin == 74 && userScoreNow - oppScoreNow >= 2)) {
+                    aiTacticalShiftEvent = MatchEvent(
+                        minute = nextMin,
+                        type = MatchEventType.CROWD_ROAR,
+                        isHome = !state.isUserHome,
+                        playerName = oppClubNow.aiManagerName,
+                        textAr = "ذكاء اصطناعي: مدرب ${oppClubNow.nameAr} يغيّر خطته إلى هجومي ضاغط للعودة!",
+                        textEn = "AI TACTIC SHIFT: ${oppClubNow.aiManagerName} switches ${oppClubNow.nameEn} to Attacking High Press!",
+                        isHighlight = true
+                    )
+                }
+            } else if (oppScoreNow > userScoreNow && nextMin >= 72) {
+                if (state.isUserHome) homePower -= 1.2 else awayPower -= 1.2
+                if (nextMin == 72) {
+                    aiTacticalShiftEvent = MatchEvent(
+                        minute = nextMin,
+                        type = MatchEventType.CROWD_ROAR,
+                        isHome = !state.isUserHome,
+                        playerName = oppClubNow.aiManagerName,
+                        textAr = "ذكاء اصطناعي: ${oppClubNow.nameAr} يتراجع للدفاع للحفاظ على التقدم!",
+                        textEn = "AI TACTIC SHIFT: ${oppClubNow.nameEn} drops into a compact Low Block to protect the lead!",
+                        isHighlight = true
+                    )
+                }
+            }
         }
 
         // Weather modifiers
@@ -220,6 +249,7 @@ object MatchEngine {
         val newBallY = (0.14f + rng.nextFloat() * 0.72f)
 
         val newEvents = state.events.toMutableList()
+        aiTacticalShiftEvent?.let { newEvents.add(it) }
         val newShotsPts = state.shotPoints.toMutableList()
         val newHeatPts = state.heatPoints.toMutableList()
         newHeatPts.add(newBallX to newBallY)
@@ -283,7 +313,7 @@ object MatchEngine {
             state.mentality == MatchMentality.ULTRA_DEFENSIVE -> -4
             else -> 0
         }
-        val actionThreshold = (17 + attackTempoBonus).coerceIn(10, 29)
+        val actionThreshold = (21 + attackTempoBonus).coerceIn(13, 29)
         val actionRoll = rng.nextInt(100)
 
         if (actionRoll < actionThreshold) {
@@ -295,7 +325,7 @@ object MatchEngine {
             val keeper = defenders.firstOrNull { it.position == Position.GK } ?: defenders.firstOrNull()
 
             if (shooter != null && keeper != null) {
-                val shotXg = (0.09f + rng.nextFloat() * 0.34f) * state.ballType.speedBoost
+                val shotXg = (0.045f + rng.nextFloat() * 0.145f) * state.ballType.speedBoost
                 val shotX = if (attackingHome) 0.86f + rng.nextFloat() * 0.10f else 0.04f + rng.nextFloat() * 0.10f
                 val shotY = 0.32f + rng.nextFloat() * 0.36f
                 newShotsPts.add(shotX to shotY)
@@ -304,19 +334,22 @@ object MatchEngine {
 
                 val isDefendingUser = attackingHome != state.isUserHome
                 val defShield = if (isDefendingUser) {
-                    (if (activeShout == TouchlineShout.TIGHTEN_UP || state.mentality == MatchMentality.ULTRA_DEFENSIVE) 5f else 0f) +
-                        (if (userTactics.manMarking) 3.2f else 0f) +
-                        (if (userTactics.defenseInstruction == DefenseInstruction.DEFEND_DEEP) 2.2f else 0f) +
-                        (if (userTactics.midfieldInstruction == MidfieldInstruction.PROTECT_DEFENSE) 1.8f else 0f) +
-                        (if (userTactics.tackling == TacklingAggression.AGGRESSIVE || userTactics.tackling == TacklingAggression.RECKLESS) 1.6f else 0f) +
-                        (if (userTactics.offsideTrap) (if (rng.nextInt(100) < 72) 2.8f else -2.5f) else 0f)
+                    (if (activeShout == TouchlineShout.TIGHTEN_UP || state.mentality == MatchMentality.ULTRA_DEFENSIVE) 4.0f else 0f) +
+                        (if (userTactics.manMarking) 2.5f else 0f) +
+                        (if (userTactics.defenseInstruction == DefenseInstruction.DEFEND_DEEP) 1.8f else 0f) +
+                        (if (userTactics.midfieldInstruction == MidfieldInstruction.PROTECT_DEFENSE) 1.4f else 0f) +
+                        (if (userTactics.tackling == TacklingAggression.AGGRESSIVE || userTactics.tackling == TacklingAggression.RECKLESS) 1.2f else 0f) +
+                        (if (userTactics.offsideTrap) (if (rng.nextInt(100) < 72) 2.0f else -2.0f) else 0f)
                 } else 0f
-                val goalThreshold = (shooter.shooting - keeper.overall * 0.55f - defShield + if (nextMin >= 85) 6f else 0f).coerceIn(10f, 52f)
+                // Realistic football conversion (~10-12% per shot -> ~2.5-2.8 total goals/match)
+                val teamPowerEdge = (if (attackingHome) homePower - awayPower else awayPower - homePower).toFloat()
+                val qualityEdge = ((shooter.shooting - keeper.overall * 0.94f) * 0.18f + teamPowerEdge * 0.22f).coerceIn(-5.5f, 6.5f)
+                val goalThreshold = (10.5f + qualityEdge - defShield * 0.35f + if (nextMin >= 85) 1.4f else 0f).coerceIn(3.5f, 16.5f)
                 val outcome = rng.nextInt(100)
 
                 when {
                     outcome < goalThreshold.toInt() -> {
-                        if (rng.nextInt(100) < 13) {
+                        if (rng.nextInt(100) < 8) {
                             varBannerTimer = 2
                             newEvents.add(
                                 MatchEvent(
@@ -337,7 +370,7 @@ object MatchEngine {
                             if (assister != null) {
                                 updatedRatings[assister.id] = ((updatedRatings[assister.id] ?: 6.5f) + 0.65f).coerceAtMost(10.0f)
                             }
-                            val isFreeKick = rng.nextInt(100) < 12
+                            val isFreeKick = rng.nextInt(100) < 6
                             val fkTaker = if (isFreeKick && attackingHome == state.isUserHome) {
                                 attackers.firstOrNull { it.id == userTactics.freeKickTakerId } ?: shooter
                             } else shooter
@@ -363,25 +396,25 @@ object MatchEngine {
                             commEn = if (nextMin >= 88) "LATE DRAMA IN THE ${nextMin}TH MINUTE! ${fkTaker.name} sends the stadium wild!" else "Clinical finish by ${fkTaker.name}!"
                         }
                     }
-                    outcome < (goalThreshold + 12).toInt() -> {
+                    outcome < (goalThreshold + 24).toInt() -> {
                         if (attackingHome) hSot++ else aSot++
-                        if (rng.nextInt(100) < 48) {
+                        if (rng.nextInt(100) < 42) {
                             if (attackingHome) hCorners++ else aCorners++
                         }
-                        updatedRatings[keeper.id] = ((updatedRatings[keeper.id] ?: 6.5f) + 0.55f).coerceAtMost(10.0f)
+                        updatedRatings[keeper.id] = ((updatedRatings[keeper.id] ?: 6.5f) + 0.35f).coerceAtMost(10.0f)
                         newEvents.add(
                             MatchEvent(
                                 minute = nextMin, type = MatchEventType.SAVE, isHome = attackingHome,
                                 playerName = keeper.name,
-                                textAr = "تصدٍ إعجازي من الحارس ${keeper.name} لتسديدة ${shooter.name}!",
-                                textEn = "UNBELIEVABLE SAVE by ${keeper.name} to deny ${shooter.name}!",
+                                textAr = "تصدٍ رائع من الحارس ${keeper.name} لتسديدة ${shooter.name}!",
+                                textEn = "GREAT SAVE by ${keeper.name} to deny ${shooter.name}!",
                                 x = shotX, y = shotY, isHighlight = true
                             )
                         )
-                        commAr = "يا لها من براعة! ${keeper.name} ينقذ مرماه ببسالة!"
-                        commEn = "What a reflex save from ${keeper.name}!"
+                        commAr = "براعة كبيرة من الحارس ${keeper.name}!"
+                        commEn = "Sharp reflex save from ${keeper.name}!"
                     }
-                    outcome < (goalThreshold + 18).toInt() -> {
+                    outcome < (goalThreshold + 30).toInt() -> {
                         if (rng.nextInt(100) < 35) {
                             if (attackingHome) hCorners++ else aCorners++
                         }
@@ -430,11 +463,11 @@ object MatchEngine {
                         else -> 3
                     }
                 } else 2
-                val chance = ((cornerTaker.passing * 0.22f) + (headerTarget.shooting * 0.14f) - (keeper.overall * 0.18f) + routineBonus).toInt().coerceIn(8, 34)
+                val chance = ((cornerTaker.passing - keeper.overall * 0.72f) * 0.14f + routineBonus + 4f).toInt().coerceIn(4, 12)
                 val cx = if (isHomeCorner) 0.93f else 0.07f
                 val cy = if (rng.nextBoolean()) 0.08f else 0.92f
                 newShotsPts.add(cx to 0.50f)
-                if (isHomeCorner) { hShots++; hXg += 0.16f } else { aShots++; aXg += 0.16f }
+                if (isHomeCorner) { hShots++; hXg += 0.09f } else { aShots++; aXg += 0.09f }
                 if (rng.nextInt(100) < chance) {
                     if (isHomeCorner) { hScore++; hSot++ } else { aScore++; aSot++ }
                     goalBannerTimer = 4
@@ -469,7 +502,7 @@ object MatchEngine {
                     )
                 }
             }
-        } else if (actionRoll == 97) {
+        } else if (actionRoll == 97 && rng.nextInt(100) < 35) {
             val isHomePen = rng.nextFloat() < homeShare
             if (isHomePen) aFouls++ else hFouls++
             val teamPlayers = if (isHomePen) homeStarters else awayStarters
@@ -539,8 +572,8 @@ object MatchEngine {
                 val culprit = (if (isHomeCard) homeStarters else awayStarters).filter { it.position != Position.GK }.randomOrNull(rng)
                 if (culprit != null) {
                     val hadYellow = newEvents.any { it.type == MatchEventType.YELLOW_CARD && it.playerName == culprit.name }
-                    val recklessExtra = if (isUserCard && userTactics.tackling == TacklingAggression.RECKLESS) 14 else if (isUserCard && userTactics.tackling == TacklingAggression.AGGRESSIVE) 6 else 0
-                    val directRed = rng.nextInt(100) < (8 + state.referee.strictness + recklessExtra)
+                    val recklessExtra = if (isUserCard && userTactics.tackling == TacklingAggression.RECKLESS) 7 else if (isUserCard && userTactics.tackling == TacklingAggression.AGGRESSIVE) 3 else 0
+                    val directRed = rng.nextInt(100) < (2 + state.referee.strictness / 3 + recklessExtra)
                     val isRed = hadYellow || directRed
                     val type = if (isRed) MatchEventType.VAR_RED_UPGRADE else MatchEventType.YELLOW_CARD
                     if (isRed) varBannerTimer = 2
@@ -776,8 +809,8 @@ object MatchEngine {
 
     fun quickSimAiFixture(homeClub: Club, awayClub: Club, rng: Random): Pair<Int, Int> {
         val diff = (homeClub.reputation - awayClub.reputation) + 3
-        val homeExp = (1.35 + diff * 0.032).coerceIn(0.35, 3.6)
-        val awayExp = (1.15 - diff * 0.025).coerceIn(0.30, 3.3)
+        val homeExp = (1.38 + diff * 0.022).coerceIn(0.45, 2.70)
+        val awayExp = (1.08 - diff * 0.018).coerceIn(0.35, 2.35)
         return poissonGoals(homeExp, rng) to poissonGoals(awayExp, rng)
     }
 
@@ -788,7 +821,7 @@ object MatchEngine {
         do {
             k++
             p *= rng.nextDouble()
-        } while (p > l && k < 8)
+        } while (p > l && k < 6)
         return max(0, k - 1)
     }
 

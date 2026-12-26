@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -10,10 +11,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -23,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -33,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.model.*
 import com.example.engine.CareerEngine
@@ -115,111 +123,78 @@ fun ClubKitBadge(
     }
 }
 
+data class CoachPortraitPreset(
+    val id: String,
+    val drawableRes: Int,
+    val labelAr: String,
+    val labelEn: String
+)
+
+val CoachPortraitPresets = listOf(
+    CoachPortraitPreset("coach_3d_1", R.drawable.img_coach_3d_1_1798275783448, "التكتيكي الأنيق", "Tactician 3D"),
+    CoachPortraitPreset("coach_3d_2", R.drawable.img_coach_3d_2_1798275784997, "المدرب الخبير", "Veteran 3D"),
+    CoachPortraitPreset("coach_3d_3", R.drawable.img_coach_3d_3_1798275787262, "المدرب العصري", "Modern 3D")
+)
+
+fun resolveCoachPortraitRes(appearance: ManagerAppearance): Int {
+    return when (appearance.customAvatarUri) {
+        "coach_3d_1", "coach_1" -> R.drawable.img_coach_3d_1_1798275783448
+        "coach_3d_2", "coach_2" -> R.drawable.img_coach_3d_2_1798275784997
+        "coach_3d_3", "coach_3", "coach_4" -> R.drawable.img_coach_3d_3_1798275787262
+        else -> when {
+            appearance.outfitStyle == OutfitStyle.SPORT_TRACKSUIT -> R.drawable.img_coach_3d_3_1798275787262
+            appearance.skinToneIndex <= 1 -> R.drawable.img_coach_3d_2_1798275784997
+            else -> R.drawable.img_coach_3d_1_1798275783448
+        }
+    }
+}
+
 @Composable
 fun ManagerAvatarPortrait(
     appearance: ManagerAppearance,
     size: Dp = 64.dp,
     modifier: Modifier = Modifier
 ) {
-    val skinColors = listOf(
-        Color(0xFFF3CFAF), Color(0xFFE0AF87), Color(0xFFC18558), Color(0xFF8C5327), Color(0xFF5A3117)
-    )
-    val skin = skinColors.getOrElse(appearance.skinToneIndex) { skinColors[2] }
-    val suit = Color(appearance.suitColorHex)
-    val hair = Color(appearance.hairColorHex)
+    val customUri = appearance.customAvatarUri
+    val fallbackRes = remember(
+        customUri,
+        appearance.hairStyle,
+        appearance.outfitStyle,
+        appearance.skinToneIndex
+    ) { resolveCoachPortraitRes(appearance) }
+
+    val model: Any = remember(customUri, fallbackRes) {
+        if (!customUri.isNullOrBlank() && (
+                customUri.startsWith("file://") ||
+                    customUri.startsWith("content://") ||
+                    customUri.startsWith("/")
+                )
+        ) {
+            if (customUri.startsWith("/")) java.io.File(customUri) else android.net.Uri.parse(customUri)
+        } else {
+            fallbackRes
+        }
+    }
+    val isPreview = LocalInspectionMode.current
 
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
             .background(
-                Brush.radialGradient(
-                    listOf(PitchCardElevated, PitchObsidian)
-                )
+                Brush.radialGradient(listOf(PitchCardElevated, PitchObsidian))
             )
-            .border(1.8.dp, ChampionshipGold.copy(alpha = 0.85f), CircleShape),
+            .border(2.dp, ChampionshipGold.copy(alpha = 0.88f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = this.size.width
-            val h = this.size.height
-
-            // Tailored shoulders & blazer
-            val torso = Path().apply {
-                moveTo(w * 0.12f, h * 1.02f)
-                quadraticTo(w * 0.18f, h * 0.66f, w * 0.50f, h * 0.64f)
-                quadraticTo(w * 0.82f, h * 0.66f, w * 0.88f, h * 1.02f)
-                close()
-            }
-            drawPath(torso, suit)
-
-            // Shirt V-neck & gold lapel tie / tactical collar
-            val collar = Path().apply {
-                moveTo(w * 0.39f, h * 0.65f)
-                lineTo(w * 0.50f, h * 0.86f)
-                lineTo(w * 0.61f, h * 0.65f)
-                close()
-            }
-            drawPath(
-                collar,
-                if (appearance.outfitStyle == OutfitStyle.SPORT_TRACKSUIT) EmeraldFloodlight.copy(alpha = 0.85f) else ChalkWhite
-            )
-            if (appearance.outfitStyle != OutfitStyle.SPORT_TRACKSUIT) {
-                val tie = Path().apply {
-                    moveTo(w * 0.47f, h * 0.68f)
-                    lineTo(w * 0.53f, h * 0.68f)
-                    lineTo(w * 0.515f, h * 0.90f)
-                    lineTo(w * 0.485f, h * 0.90f)
-                    close()
-                }
-                drawPath(tie, ChampionshipGold)
-            }
-
-            // Neck shadow
-            drawRect(
-                color = skin.copy(alpha = 0.88f),
-                topLeft = Offset(w * 0.42f, h * 0.54f),
-                size = Size(w * 0.16f, h * 0.14f)
-            )
-
-            // Stylized geometric head silhouette (clean broadcast look, no cartoon dot eyes)
-            drawOval(
-                color = skin,
-                topLeft = Offset(w * 0.31f, h * 0.24f),
-                size = Size(w * 0.38f, h * 0.36f)
-            )
-            // Subtle cheek shadow plane
-            drawOval(
-                color = Color.Black.copy(alpha = 0.10f),
-                topLeft = Offset(w * 0.50f, h * 0.25f),
-                size = Size(w * 0.19f, h * 0.34f)
-            )
-
-            // Hair crown
-            when (appearance.hairStyle) {
-                HairStyle.BALD_TACTICIAN -> {}
-                HairStyle.CURLY -> {
-                    drawArc(
-                        color = hair,
-                        startAngle = 172f,
-                        sweepAngle = 196f,
-                        useCenter = true,
-                        topLeft = Offset(w * 0.27f, h * 0.15f),
-                        size = Size(w * 0.46f, h * 0.28f)
-                    )
-                }
-                else -> {
-                    drawArc(
-                        color = hair,
-                        startAngle = 180f,
-                        sweepAngle = 180f,
-                        useCenter = true,
-                        topLeft = Offset(w * 0.30f, h * 0.20f),
-                        size = Size(w * 0.40f, h * 0.22f)
-                    )
-                }
-            }
-        }
+        AsyncImage(
+            model = model,
+            contentDescription = "Coach Avatar",
+            contentScale = ContentScale.Crop,
+            placeholder = if (isPreview) painterResource(id = fallbackRes) else null,
+            error = painterResource(id = fallbackRes),
+            modifier = Modifier.fillMaxSize().clip(CircleShape)
+        )
     }
 }
 
@@ -234,13 +209,42 @@ fun PlayerAvatarPortrait(
     val kitPrimary = Color(primaryClubHex)
     val kitSecondary = Color(secondaryClubHex)
     val tierColor = Color(player.cardTier.badgeHex)
+    val seed = remember(player.id, player.name) { kotlin.math.abs(player.name.hashCode() * 31 + player.id.hashCode()) }
+
+    val skinTone = remember(seed, player.nationality) {
+        val light = listOf(Color(0xFFF3CFAF), Color(0xFFEAC19A))
+        val med = listOf(Color(0xFFD9A276), Color(0xFFC48B5D), Color(0xFFB57B4C))
+        val dark = listOf(Color(0xFF8C5327), Color(0xFF6B3E1E), Color(0xFF563018))
+        when (player.nationality) {
+            "Norway", "Sweden", "Denmark", "Poland", "Germany", "England", "Croatia" ->
+                light[seed % light.size]
+            "Nigeria", "Senegal", "Ghana", "Cameroon", "Ivory Coast", "Mali", "South Africa" ->
+                dark[seed % dark.size]
+            else -> med[seed % med.size]
+        }
+    }
+    val skinShade = remember(skinTone) {
+        Color(
+            red = (skinTone.red * 0.80f).coerceIn(0f, 1f),
+            green = (skinTone.green * 0.78f).coerceIn(0f, 1f),
+            blue = (skinTone.blue * 0.75f).coerceIn(0f, 1f)
+        )
+    }
+    val hairPalette = remember {
+        listOf(Color(0xFF161311), Color(0xFF2B1F16), Color(0xFF4A311D), Color(0xFF6D4C2D), Color(0xFF9C7644))
+    }
+    val hairColor = hairPalette[(seed / 3) % hairPalette.size]
+    val hairVariant = (seed / 7) % 5 // 0: fade, 1: curly, 2: swept, 3: buzz/short, 4: headband/long
+    val hasBeard = (seed / 13) % 3 == 0 && player.age >= 20
+    val hasStripe = (seed / 5) % 2 == 0
+
     val textMeasurer = rememberTextMeasurer()
     val numberText = remember(player.jerseyNumber) { "${player.jerseyNumber}" }
     val numStyle = remember(size) {
         TextStyle(
             fontFamily = JetBrainsMonoFontFamily,
             fontWeight = FontWeight.ExtraBold,
-            fontSize = (size.value * 0.26f).coerceIn(8f, 15f).sp,
+            fontSize = (size.value * 0.19f).coerceIn(7f, 11f).sp,
             color = Color.White
         )
     }
@@ -254,51 +258,218 @@ fun PlayerAvatarPortrait(
             .clip(RoundedCornerShape((size.value * 0.28f).dp))
             .background(
                 Brush.verticalGradient(
-                    listOf(tierColor.copy(alpha = 0.24f), PitchObsidian)
+                    listOf(
+                        tierColor.copy(alpha = 0.30f),
+                        PitchCardElevated,
+                        PitchObsidian
+                    )
                 )
             )
-            .border(1.4.dp, tierColor.copy(alpha = 0.78f), RoundedCornerShape((size.value * 0.28f).dp)),
+            .border(1.5.dp, tierColor.copy(alpha = 0.85f), RoundedCornerShape((size.value * 0.28f).dp)),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = this.size.width
             val h = this.size.height
 
-            // Clean football jersey silhouette
-            val jerseyPath = Path().apply {
-                moveTo(w * 0.34f, h * 0.16f) // left collar
-                quadraticTo(w * 0.50f, h * 0.26f, w * 0.66f, h * 0.16f) // right collar
-                lineTo(w * 0.88f, h * 0.30f) // right sleeve top
-                lineTo(w * 0.80f, h * 0.52f) // right sleeve cuff
-                lineTo(w * 0.70f, h * 0.45f) // right armpit
-                lineTo(w * 0.70f, h * 0.88f) // right hem
-                lineTo(w * 0.30f, h * 0.88f) // left hem
-                lineTo(w * 0.30f, h * 0.45f) // left armpit
-                lineTo(w * 0.20f, h * 0.52f) // left sleeve cuff
-                lineTo(w * 0.12f, h * 0.30f) // left sleeve top
+            // Soft spotlight halo behind head
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.16f), Color.Transparent),
+                    center = Offset(w * 0.50f, h * 0.36f),
+                    radius = w * 0.44f
+                ),
+                radius = w * 0.44f,
+                center = Offset(w * 0.50f, h * 0.36f)
+            )
+
+            // Stylized 3D-shaded shoulders & football kit
+            val torsoPath = Path().apply {
+                moveTo(w * 0.08f, h * 1.02f)
+                quadraticTo(w * 0.14f, h * 0.66f, w * 0.38f, h * 0.63f)
+                lineTo(w * 0.62f, h * 0.63f)
+                quadraticTo(w * 0.86f, h * 0.66f, w * 0.92f, h * 1.02f)
                 close()
             }
-            drawPath(jerseyPath, kitPrimary)
-            // Center vertical accent band + collar rim
-            drawRect(
-                color = kitSecondary.copy(alpha = 0.82f),
-                topLeft = Offset(w * 0.43f, h * 0.22f),
-                size = Size(w * 0.14f, h * 0.65f)
+            drawPath(torsoPath, kitPrimary)
+            if (hasStripe) {
+                drawRect(
+                    color = kitSecondary.copy(alpha = 0.72f),
+                    topLeft = Offset(w * 0.41f, h * 0.64f),
+                    size = Size(w * 0.18f, h * 0.40f)
+                )
+            } else {
+                drawPath(
+                    Path().apply {
+                        moveTo(w * 0.08f, h * 0.96f)
+                        lineTo(w * 0.34f, h * 0.64f)
+                        lineTo(w * 0.46f, h * 0.64f)
+                        lineTo(w * 0.22f, h * 1.02f)
+                        close()
+                    },
+                    kitSecondary.copy(alpha = 0.65f)
+                )
+            }
+            // Subtle shadow under shoulders
+            drawPath(torsoPath, Color.Black.copy(alpha = 0.16f), style = Stroke(width = 1.6f))
+            // V-neck collar
+            drawPath(
+                Path().apply {
+                    moveTo(w * 0.39f, h * 0.63f)
+                    lineTo(w * 0.50f, h * 0.77f)
+                    lineTo(w * 0.61f, h * 0.63f)
+                    close()
+                },
+                skinTone
             )
-            drawPath(jerseyPath, Color.White.copy(alpha = 0.32f), style = Stroke(width = 1.6f))
+            drawPath(
+                Path().apply {
+                    moveTo(w * 0.37f, h * 0.63f)
+                    lineTo(w * 0.50f, h * 0.79f)
+                    lineTo(w * 0.63f, h * 0.63f)
+                },
+                color = kitSecondary,
+                style = Stroke(width = w * 0.045f)
+            )
 
-            // Number pill shadow behind jersey number for guaranteed legibility on any kit color
-            drawCircle(
-                color = PitchObsidian.copy(alpha = 0.72f),
-                radius = w * 0.22f,
-                center = Offset(w * 0.50f, h * 0.56f)
+            // Neck with chin cast shadow
+            drawRoundRect(
+                color = skinTone,
+                topLeft = Offset(w * 0.41f, h * 0.51f),
+                size = Size(w * 0.18f, h * 0.18f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.06f, w * 0.06f)
             )
+            drawOval(
+                color = skinShade.copy(alpha = 0.55f),
+                topLeft = Offset(w * 0.41f, h * 0.52f),
+                size = Size(w * 0.18f, h * 0.08f)
+            )
+
+            // Ears
+            drawOval(color = skinShade, topLeft = Offset(w * 0.255f, h * 0.34f), size = Size(w * 0.075f, h * 0.12f))
+            drawOval(color = skinShade, topLeft = Offset(w * 0.67f, h * 0.34f), size = Size(w * 0.075f, h * 0.12f))
+
+            // Sculpted head with side highlight/shadow (gives clean semi-realistic 3D volume)
+            drawOval(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(skinTone, skinTone, skinShade),
+                    startX = w * 0.28f,
+                    endX = w * 0.74f
+                ),
+                topLeft = Offset(w * 0.29f, h * 0.17f),
+                size = Size(w * 0.42f, h * 0.40f)
+            )
+
+            // Soft beard / stubble
+            if (hasBeard) {
+                drawArc(
+                    color = hairColor.copy(alpha = 0.85f),
+                    startAngle = 12f,
+                    sweepAngle = 156f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.305f, h * 0.36f),
+                    size = Size(w * 0.39f, h * 0.21f),
+                    style = Stroke(width = w * 0.07f)
+                )
+            }
+
+            // Expressive stylized eyebrows, eyes, nose bridge & subtle smile
+            drawLine(hairColor, Offset(w * 0.35f, h * 0.325f), Offset(w * 0.455f, h * 0.315f), strokeWidth = w * 0.032f)
+            drawLine(hairColor, Offset(w * 0.545f, h * 0.315f), Offset(w * 0.65f, h * 0.325f), strokeWidth = w * 0.032f)
+
+            drawCircle(Color.White.copy(alpha = 0.92f), radius = w * 0.036f, center = Offset(w * 0.405f, h * 0.37f))
+            drawCircle(Color.White.copy(alpha = 0.92f), radius = w * 0.036f, center = Offset(w * 0.595f, h * 0.37f))
+            drawCircle(Color(0xFF1A1C22), radius = w * 0.020f, center = Offset(w * 0.405f, h * 0.37f))
+            drawCircle(Color(0xFF1A1C22), radius = w * 0.020f, center = Offset(w * 0.595f, h * 0.37f))
+            drawCircle(Color.White, radius = w * 0.008f, center = Offset(w * 0.412f, h * 0.362f))
+            drawCircle(Color.White, radius = w * 0.008f, center = Offset(w * 0.602f, h * 0.362f))
+
+            // Subtle nose line & mouth
+            drawLine(skinShade.copy(alpha = 0.7f), Offset(w * 0.50f, h * 0.37f), Offset(w * 0.49f, h * 0.445f), strokeWidth = w * 0.018f)
+            drawArc(
+                color = skinShade.copy(alpha = 0.9f),
+                startAngle = 15f,
+                sweepAngle = 150f,
+                useCenter = false,
+                topLeft = Offset(w * 0.42f, h * 0.445f),
+                size = Size(w * 0.16f, h * 0.075f),
+                style = Stroke(width = w * 0.022f)
+            )
+
+            // Stylized Hairstyles
+            when (hairVariant) {
+                0 -> { // Modern slick fade
+                    drawArc(
+                        color = hairColor,
+                        startAngle = 178f,
+                        sweepAngle = 184f,
+                        useCenter = true,
+                        topLeft = Offset(w * 0.275f, h * 0.125f),
+                        size = Size(w * 0.45f, h * 0.24f)
+                    )
+                    drawLine(hairColor.copy(alpha = 0.6f), Offset(w * 0.31f, h * 0.25f), Offset(w * 0.30f, h * 0.33f), strokeWidth = w * 0.04f)
+                    drawLine(hairColor.copy(alpha = 0.6f), Offset(w * 0.69f, h * 0.25f), Offset(w * 0.70f, h * 0.33f), strokeWidth = w * 0.04f)
+                }
+                1 -> { // Curly volume top
+                    listOf(0.32f, 0.41f, 0.50f, 0.59f, 0.68f).forEachIndexed { i, cx ->
+                        drawCircle(
+                            color = hairColor,
+                            radius = w * (if (i == 2) 0.115f else 0.095f),
+                            center = Offset(w * cx, h * (if (i == 0 || i == 4) 0.24f else 0.19f))
+                        )
+                    }
+                }
+                2 -> { // Side swept wave
+                    drawArc(
+                        color = hairColor,
+                        startAngle = 172f,
+                        sweepAngle = 198f,
+                        useCenter = true,
+                        topLeft = Offset(w * 0.26f, h * 0.11f),
+                        size = Size(w * 0.48f, h * 0.27f)
+                    )
+                    drawOval(
+                        color = hairColor,
+                        topLeft = Offset(w * 0.29f, h * 0.13f),
+                        size = Size(w * 0.28f, h * 0.13f)
+                    )
+                }
+                3 -> { // Tight buzz / short crop
+                    drawArc(
+                        color = hairColor.copy(alpha = 0.85f),
+                        startAngle = 186f,
+                        sweepAngle = 168f,
+                        useCenter = true,
+                        topLeft = Offset(w * 0.295f, h * 0.155f),
+                        size = Size(w * 0.41f, h * 0.17f)
+                    )
+                }
+                else -> { // Hair + sporty headband accent
+                    drawArc(
+                        color = hairColor,
+                        startAngle = 175f,
+                        sweepAngle = 190f,
+                        useCenter = true,
+                        topLeft = Offset(w * 0.27f, h * 0.12f),
+                        size = Size(w * 0.46f, h * 0.25f)
+                    )
+                    drawRect(
+                        color = kitSecondary,
+                        topLeft = Offset(w * 0.295f, h * 0.24f),
+                        size = Size(w * 0.41f, h * 0.045f)
+                    )
+                }
+            }
+
+            // Tiny crisp jersey number badge in bottom-right corner
+            val badgeR = (w * 0.17f).coerceAtLeast(8f)
+            val bx = w - badgeR - w * 0.04f
+            val by = h - badgeR - h * 0.04f
+            drawCircle(color = PitchObsidian.copy(alpha = 0.9f), radius = badgeR, center = Offset(bx, by))
+            drawCircle(color = tierColor, radius = badgeR, center = Offset(bx, by), style = Stroke(width = 1.4f))
             drawText(
                 textLayoutResult = numLayout,
-                topLeft = Offset(
-                    w * 0.50f - numLayout.size.width / 2f,
-                    h * 0.56f - numLayout.size.height / 2f
-                )
+                topLeft = Offset(bx - numLayout.size.width / 2f, by - numLayout.size.height / 2f)
             )
         }
     }
@@ -595,113 +766,98 @@ fun CapitanoScreenHeader(
     activeClub: Club? = null,
     seasonNumber: Int? = null,
     currentWeek: Int? = null,
+    onOpenSettings: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    Box(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(
-                Brush.horizontalGradient(
-                    listOf(Color(0xFF0C2247), PitchSurface, Color(0xFF0F2D57))
-                )
-            )
+            .background(PitchSurface)
     ) {
-        Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_capitano_crest_1797554315313),
-                        contentDescription = "كابيتانو - Capitano",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .border(1.2.dp, ChampionshipGold, RoundedCornerShape(8.dp))
-                    )
-                    Surface(color = ChampionshipGold, shape = RoundedCornerShape(6.dp)) {
-                        Text(
-                            text = "كابيتانو",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF1F1600),
-                            fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            maxLines = 1
-                        )
-                    }
+                val isPreviewCrest = LocalInspectionMode.current
+                AsyncImage(
+                    model = R.drawable.ic_capitano_crest_1797554315313,
+                    contentDescription = "كابيتانو - Capitano",
+                    contentScale = ContentScale.Crop,
+                    placeholder = if (isPreviewCrest) painterResource(id = R.drawable.ic_capitano_crest_1797554315313) else null,
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .border(1.dp, ChampionshipGold.copy(alpha = 0.55f), RoundedCornerShape(9.dp))
+                )
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = sectionTitle,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleMedium,
                         color = ChalkWhite,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                }
-                if (activeClub != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        if (seasonNumber != null && currentWeek != null) {
-                            Surface(
-                                color = SkyDim,
-                                shape = RoundedCornerShape(8.dp),
-                                border = BorderStroke(1.dp, SkyCyan.copy(alpha = 0.55f))
-                            ) {
-                                Text(
-                                    text = "S$seasonNumber • W$currentWeek",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
-                                    color = ChalkWhite,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-                        Surface(
-                            color = EmeraldDim,
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, EmeraldFloodlight.copy(alpha = 0.8f))
-                        ) {
-                            Text(
-                                text = CareerEngine.formatMoney(activeClub.transferBudget),
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
-                                color = EmeraldFloodlight,
-                                fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                        ClubKitBadge(
-                            primaryHex = activeClub.primaryColorHex,
-                            secondaryHex = activeClub.secondaryColorHex,
-                            pattern = activeClub.kitPattern,
-                            shortName = activeClub.shortName,
-                            size = 28.dp
+                    if (seasonNumber != null && currentWeek != null) {
+                        Text(
+                            text = L10n.text(lang, "الموسم $seasonNumber • الجولة $currentWeek", "Season $seasonNumber • Week $currentWeek"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MutedSlate,
+                            maxLines = 1
                         )
                     }
                 }
             }
-            // Signature OSM bright green/gold broadcast accent underline
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.5.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(EmeraldFloodlight, ChampionshipGold, SkyCyan)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (activeClub != null) {
+                    Surface(
+                        color = EmeraldDim,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, EmeraldFloodlight.copy(alpha = 0.35f))
+                    ) {
+                        Text(
+                            text = CareerEngine.formatMoney(activeClub.transferBudget),
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
+                            color = EmeraldFloodlight,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            maxLines = 1
                         )
+                    }
+                    ClubKitBadge(
+                        primaryHex = activeClub.primaryColorHex,
+                        secondaryHex = activeClub.secondaryColorHex,
+                        pattern = activeClub.kitPattern,
+                        shortName = activeClub.shortName,
+                        size = 30.dp
                     )
-            )
+                }
+                if (onOpenSettings != null) {
+                    IconButton(
+                        onClick = onOpenSettings,
+                        modifier = Modifier.testTag("header_settings_btn")
+                    ) {
+                        Icon(
+                            Icons.Rounded.Settings,
+                            contentDescription = L10n.text(lang, "الإعدادات", "Settings"),
+                            tint = MutedSlate
+                        )
+                    }
+                }
+            }
         }
+        HorizontalDivider(thickness = 1.dp, color = Color.White.copy(alpha = 0.06f))
     }
 }
 
@@ -715,11 +871,11 @@ fun OsmQuickActionTile(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        color = PitchCardElevated,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.48f)),
+        color = PitchCard,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)),
         onClick = onClick,
-        modifier = modifier.heightIn(min = 56.dp)
+        modifier = modifier.heightIn(min = 58.dp)
     ) {
         Row(
             modifier = Modifier
@@ -876,27 +1032,283 @@ fun BroadcastStatComparisonRow(
     awayColor: Color
 ) {
     val total = (homeValue + awayValue).coerceAtLeast(0.001f)
-    val homeFrac = (homeValue / total).coerceIn(0.06f, 0.94f)
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.fillMaxWidth()) {
+    val rawHomeFrac = (homeValue / total).coerceIn(0.06f, 0.94f)
+    val homeFrac by animateFloatAsState(
+        targetValue = rawHomeFrac,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+        label = "stat_bar_anim"
+    )
+    val homeLeads = homeValue > awayValue + 0.001f
+    val awayLeads = awayValue > homeValue + 0.001f
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(homeText, style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFontFamily), color = ChalkWhite, fontWeight = FontWeight.Bold)
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MutedSlate)
-            Text(awayText, style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFontFamily), color = ChalkWhite, fontWeight = FontWeight.Bold)
+            Text(
+                homeText,
+                style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFontFamily),
+                color = if (homeLeads) EmeraldFloodlight else ChalkWhite,
+                fontWeight = if (homeLeads) FontWeight.ExtraBold else FontWeight.SemiBold
+            )
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MutedSlate,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                awayText,
+                style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFontFamily),
+                color = if (awayLeads) ChampionshipGold else ChalkWhite,
+                fontWeight = if (awayLeads) FontWeight.ExtraBold else FontWeight.SemiBold
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(7.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(Color.White.copy(alpha = 0.07f)),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(homeFrac.coerceAtLeast(0.06f))
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(if (homeLeads) homeColor else homeColor.copy(alpha = 0.72f))
+            )
+            Box(
+                modifier = Modifier
+                    .weight((1f - homeFrac).coerceAtLeast(0.06f))
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(if (awayLeads) awayColor else awayColor.copy(alpha = 0.72f))
+            )
+        }
+    }
+}
+
+@Composable
+fun LivePulseBadge(
+    label: String,
+    dotColor: Color = CrimsonRed,
+    modifier: Modifier = Modifier
+) {
+    val transition = rememberInfiniteTransition(label = "live_pulse")
+    val pulseAlpha by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.25f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 720, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse_alpha"
+    )
+    Surface(
+        color = dotColor.copy(alpha = 0.16f),
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.dp, dotColor.copy(alpha = 0.5f)),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .alpha(pulseAlpha)
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = dotColor,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+fun FormStripDots(
+    form: List<String>,
+    modifier: Modifier = Modifier
+) {
+    val recent = form.takeLast(5)
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (recent.isEmpty()) {
+            repeat(3) {
+                Box(
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Color.White.copy(alpha = 0.08f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("-", fontSize = 9.sp, color = MutedSlate, fontWeight = FontWeight.Bold)
+                }
+            }
+        } else {
+            recent.forEach { res ->
+                val (bg, fg, txt) = when (res.uppercase()) {
+                    "W" -> Triple(EmeraldFloodlight.copy(alpha = 0.22f), EmeraldFloodlight, "W")
+                    "D" -> Triple(ChampionshipGold.copy(alpha = 0.22f), ChampionshipGold, "D")
+                    else -> Triple(CrimsonRed.copy(alpha = 0.22f), CrimsonRed, "L")
+                }
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(bg)
+                        .border(0.8.dp, fg.copy(alpha = 0.55f), RoundedCornerShape(5.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(txt, fontSize = 9.sp, color = fg, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun WinProbabilityBar(
+    homePct: Int,
+    drawPct: Int,
+    awayPct: Int,
+    drawLabel: String,
+    homeColor: Color = EmeraldFloodlight,
+    awayColor: Color = SkyCyan,
+    modifier: Modifier = Modifier
+) {
+    val total = (homePct + drawPct + awayPct).coerceAtLeast(1).toFloat()
+    val hFrac by animateFloatAsState(
+        targetValue = (homePct / total).coerceAtLeast(0.08f),
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+        label = "win_h"
+    )
+    val dFrac by animateFloatAsState(
+        targetValue = (drawPct / total).coerceAtLeast(0.08f),
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+        label = "win_d"
+    )
+    val aFrac by animateFloatAsState(
+        targetValue = (awayPct / total).coerceAtLeast(0.08f),
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+        label = "win_a"
+    )
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "$homePct%",
+                style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
+                color = homeColor,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "$drawLabel $drawPct%",
+                style = MaterialTheme.typography.labelSmall,
+                color = MutedSlate,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                "$awayPct%",
+                style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
+                color = awayColor,
+                fontWeight = FontWeight.Bold
+            )
         }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(PitchObsidian),
+                .clip(RoundedCornerShape(4.dp)),
             horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Box(modifier = Modifier.weight(homeFrac).fillMaxHeight().background(homeColor))
-            Box(modifier = Modifier.weight((1f - homeFrac).coerceAtLeast(0.06f)).fillMaxHeight().background(awayColor))
+            Box(modifier = Modifier.weight(hFrac).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(homeColor))
+            Box(modifier = Modifier.weight(dFrac).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.25f)))
+            Box(modifier = Modifier.weight(aFrac).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(awayColor))
+        }
+    }
+}
+
+@Composable
+fun AdaptiveTwoPane(
+    firstLabel: String,
+    secondLabel: String,
+    firstWeight: Float = 1f,
+    secondWeight: Float = 1f,
+    modifier: Modifier = Modifier,
+    firstContent: @Composable (Modifier) -> Unit,
+    secondContent: @Composable (Modifier) -> Unit
+) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        if (maxWidth >= 720.dp) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                firstContent(Modifier.weight(firstWeight).fillMaxHeight())
+                secondContent(Modifier.weight(secondWeight).fillMaxHeight())
+            }
+        } else {
+            var pane by remember { mutableIntStateOf(0) }
+            Column(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    color = PitchCard,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf(firstLabel, secondLabel).forEachIndexed { idx, lbl ->
+                            val selected = pane == idx
+                            Surface(
+                                color = if (selected) EmeraldFloodlight else Color.Transparent,
+                                shape = RoundedCornerShape(10.dp),
+                                onClick = { pane = idx },
+                                modifier = Modifier.weight(1f).height(48.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                    Text(
+                                        lbl,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (selected) Color(0xFF042112) else MutedSlate,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                if (pane == 0) {
+                    firstContent(Modifier.weight(1f).fillMaxWidth())
+                } else {
+                    secondContent(Modifier.weight(1f).fillMaxWidth())
+                }
+            }
         }
     }
 }

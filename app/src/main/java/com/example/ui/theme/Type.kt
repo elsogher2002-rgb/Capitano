@@ -98,8 +98,8 @@ fun createPitchBossTypography(isArabic: Boolean): Typography {
             lineHeight = 15.sp
         ),
         labelSmall = TextStyle(
-            fontFamily = JetBrainsMonoFontFamily,
-            fontWeight = FontWeight.Bold,
+            fontFamily = primaryFont,
+            fontWeight = FontWeight.SemiBold,
             fontSize = 11.sp,
             lineHeight = 14.sp
         )

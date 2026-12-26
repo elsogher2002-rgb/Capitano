@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
 val PitchBossShapes = Shapes(
     small = RoundedCornerShape(10.dp),
     medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp)
+    large = RoundedCornerShape(22.dp)
 )
 
 @Composable
@@ -22,12 +22,12 @@ fun PitchBossTheme(
 ) {
     val colorScheme = darkColorScheme(
         primary = visualTheme.primary,
-        onPrimary = Color(0xFF032110),
-        primaryContainer = visualTheme.primary.copy(alpha = 0.22f),
+        onPrimary = Color(0xFF042112),
+        primaryContainer = visualTheme.primary.copy(alpha = 0.16f),
         onPrimaryContainer = ChalkWhite,
         secondary = visualTheme.secondary,
         onSecondary = Color(0xFF231800),
-        secondaryContainer = visualTheme.secondary.copy(alpha = 0.20f),
+        secondaryContainer = visualTheme.secondary.copy(alpha = 0.16f),
         onSecondaryContainer = visualTheme.secondary,
         tertiary = SkyCyan,
         onTertiary = Color(0xFF042033),
@@ -38,7 +38,7 @@ fun PitchBossTheme(
         surfaceVariant = PitchCard,
         onSurfaceVariant = MutedSlate,
         outline = PitchBorder,
-        outlineVariant = PitchBorder.copy(alpha = 0.65f),
+        outlineVariant = Color.White.copy(alpha = 0.08f),
         error = CrimsonRed,
         onError = Color.White,
         errorContainer = CrimsonDim,

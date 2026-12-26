@@ -278,8 +278,9 @@ class OnlineLeagueRepository(private val db: FirebaseFirestore) {
             val uid = requireUserId()
             val cleanRoomName = roomName.trim().take(56).ifBlank { "دوري كابيتانو" }
             val cleanManager = managerName.trim().take(45).ifBlank { auth.currentUser?.displayName ?: "مدرب" }
-            val league = WorldCatalog.leagues.firstOrNull { it.id == leagueId } ?: WorldCatalog.leagues.first()
-            val seededClubs = league.clubs.take(8)
+            val tier1Leagues = WorldCatalog.leagues.filter { it.tier == 1 }
+            val league = tier1Leagues.firstOrNull { it.id == leagueId } ?: tier1Leagues.first()
+            val seededClubs = league.clubs.take(12)
             val totalMatchdays = ((seededClubs.size - 1).coerceAtLeast(1) * 2).toLong()
 
             val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -332,8 +333,8 @@ class OnlineLeagueRepository(private val db: FirebaseFirestore) {
                         "secondaryColorHex" to c.secondary,
                         "overallRating" to ovr,
                         "transferBudget" to budget,
-                        "claimedByUid" to if (idx == 0) uid else "",
-                        "claimedByName" to if (idx == 0) cleanManager else "",
+                        "claimedByUid" to "",
+                        "claimedByName" to "",
                         "played" to 0L,
                         "won" to 0L,
                         "drawn" to 0L,
@@ -468,6 +469,13 @@ class OnlineLeagueRepository(private val db: FirebaseFirestore) {
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 ).await()
+            }
+
+            // Prevent a single manager from claiming more than one club in the same room
+            val existingUserTeams = db.collection("rooms").document(roomId).collection("teams")
+                .whereEqualTo("claimedByUid", uid).get().await()
+            if (existingUserTeams.documents.any { it.id != clubId }) {
+                return Result.failure(IllegalStateException("لديك نادي محجوز بالفعل في هذا الدوري! فك الحجز أولاً لو تريد التبديل."))
             }
 
             // Transaction enforces exclusive lock: fails cleanly if another manager just claimed the club

@@ -251,6 +251,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun claimPendingSponsorAdRewardOnReturn() {
         val source = _pendingAdRewardSource.value ?: return
         _pendingAdRewardSource.value = null
+        if (source == SponsorAdHelper.SOURCE_QUICK_SIM || source == SponsorAdHelper.SOURCE_SKIP_MATCH) {
+            SoundManager.playClick(if (_soundEnabled.value) ownerSettings.value.soundVolume else 0f)
+            notify(
+                if (_language.value == AppLanguage.ARABIC) {
+                    "⚡ شكراً لدعمك! تم تنفيذ محاكاة/تخطي المباراة بنجاح."
+                } else {
+                    "⚡ Thanks for supporting! Match simulation unlocked."
+                }
+            )
+            return
+        }
         if (source == SponsorAdHelper.SOURCE_POST_MATCH) {
             _postMatchAdClaimed.value = true
         }
@@ -404,7 +415,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         SoundManager.playGoalCheer(if (_soundEnabled.value) ownerSettings.value.soundVolume else 0f)
                     } else if (stepped.events.size > live.events.size && stepped.events.last().type in listOf(MatchEventType.YELLOW_CARD, MatchEventType.VAR_RED_UPGRADE)) {
                         SoundManager.playCardAlert(if (_soundEnabled.value) ownerSettings.value.soundVolume else 0f)
-                    } else if (stepped.isFinished || stepped.isPenaltyShootout) {
+                    } else if (stepped.isHalfTime && !live.isHalfTime || stepped.isFinished || stepped.isPenaltyShootout) {
                         SoundManager.playWhistle(if (_soundEnabled.value) ownerSettings.value.soundVolume else 0f)
                     }
                     _liveMatch.value = stepped
@@ -442,15 +453,42 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun resumeFromHalfTime(talkType: String) {
-        halfTimeBoost = when (talkType) {
-            "FIRE_UP" -> 1.15f
-            "CALM_FOCUS" -> 1.08f
-            else -> 1.02f
+        val current = _liveMatch.value ?: return
+        val (boost, mentality, shout, msgAr, msgEn) = when (talkType) {
+            "FIRE_UP" -> listOf(
+                1.16f, MatchMentality.ATTACKING, TouchlineShout.DEMAND_MORE,
+                "🔥 خطاب ناري في غرفة الملابس! الفريق ينزل للشوط الثاني بضغط كاسح!",
+                "🔥 Fiery team talk! Players storm out for the second half hungry for goals!"
+            )
+            "COUNTER_TRAP" -> listOf(
+                1.11f, MatchMentality.BALANCED, TouchlineShout.ENCOURAGE,
+                "⚡ خطة التحول السريع جاهزة — مصيدة مرتدات خاطفة في الشوط الثاني!",
+                "⚡ Counter-attacking trap set! Ready to strike swiftly on transition!"
+            )
+            "DISCIPLINE" -> listOf(
+                1.07f, MatchMentality.BALANCED, TouchlineShout.TIGHTEN_UP,
+                "🟨 هدوء وانضباط تام لتفادي الكروت والأخطاء أمام الحكم!",
+                "🟨 Calm & disciplined! Tighter control to avoid needless bookings!"
+            )
+            "CALM_FOCUS" -> listOf(
+                1.09f, current.mentality, TouchlineShout.ENCOURAGE,
+                "🧠 تركيز تكتيكي عالٍ وتنظيم مثالي بين الخطوط في الشوط الثاني!",
+                "🧠 Tactical clarity! Sharper positioning and passing lanes for the 2nd half!"
+            )
+            else -> listOf(
+                1.04f, MatchMentality.DEFENSIVE, TouchlineShout.TIGHTEN_UP,
+                "🛡️ غلق المساحات وتأمين الخط الخلفي بكل تركيز!",
+                "🛡️ Defensive lockdown! Compact shape protecting the box!"
+            )
         }
-        _liveMatch.value = _liveMatch.value?.copy(
+        halfTimeBoost = boost as Float
+        _liveMatch.value = current.copy(
             isHalfTime = false,
-            commentaryLineAr = "بداية الشوط الثاني بعد تعليمات المدرب في غرفة الملابس!",
-            commentaryLineEn = "Second half underway following the manager's half-time team talk!"
+            mentality = mentality as MatchMentality,
+            activeShout = shout as TouchlineShout,
+            shoutExpiresMinute = current.minute + 12,
+            commentaryLineAr = msgAr as String,
+            commentaryLineEn = msgEn as String
         )
     }
 
@@ -466,8 +504,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val inPlayer = state.players.firstOrNull { it.id == inPlayerId }
         val outPlayer = state.players.firstOrNull { it.id == outPlayerId }
         _career.value = state.copy(tactics = state.tactics.copy(starterIds = newStarters, benchIds = newBench))
+        val updatedStamina = live.playerStamina + (inPlayerId to (inPlayer?.fitness ?: 92).coerceAtLeast(88))
+        val updatedRatings = live.playerRatings + (inPlayerId to (live.playerRatings[inPlayerId] ?: 6.6f))
         _liveMatch.value = live.copy(
             subsUsed = live.subsUsed + 1,
+            playerStamina = updatedStamina,
+            playerRatings = updatedRatings,
             events = live.events + MatchEvent(
                 minute = live.minute, type = MatchEventType.SUBSTITUTION, isHome = live.isUserHome,
                 playerName = inPlayer?.name ?: "Sub", assistName = outPlayer?.name,
@@ -808,6 +850,26 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         notify(if (_language.value == AppLanguage.ARABIC) "تم رفض العرض باحترام — لا يوجد أي خصم من الإدارة" else "Offer declined cleanly with zero board penalty")
     }
 
+    fun resignFromClub() {
+        val state = _career.value ?: return
+        if (state.activeClubId.isBlank()) return
+        val clubName = state.clubs.firstOrNull { it.id == state.activeClubId }?.let {
+            if (_language.value == AppLanguage.ARABIC) it.nameAr else it.nameEn
+        } ?: ""
+        viewModelScope.launch {
+            _isLoading.value = true
+            val next = withContext(Dispatchers.Default) {
+                GameActions.resignFromClub(state)
+            }
+            commitState(next, immediate = true)
+            _isLoading.value = false
+            notify(
+                if (_language.value == AppLanguage.ARABIC) "تم تقديم استقالتك من $clubName — عروض الأندية متاحة الآن في قسم الوظائف!"
+                else "Resigned from $clubName — new club offers are ready in the Jobs Hub!"
+            )
+        }
+    }
+
     fun applyForVacantJob(clubId: String) {
         val state = _career.value ?: return
         val club = state.clubs.firstOrNull { it.id == clubId } ?: return
@@ -873,6 +935,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun sellPlayer(playerId: String) {
         val state = _career.value ?: return
+        if (!state.transferWindowOpen) {
+            notify(
+                if (_language.value == AppLanguage.ARABIC) "الميركاتو مغلق حالياً! البيع والشراء متاح فقط في أغسطس (W1–W4) ويناير (W16–W19)."
+                else "Transfer window is closed! Buying & selling are open in August (W1–W4) and January (W16–W19) only."
+            )
+            return
+        }
         commitState(GameActions.sellPlayer(state, playerId))
         notify(if (_language.value == AppLanguage.ARABIC) "تم بيع اللاعب وإضافة المبلغ للميزانية!" else "Player sold!")
     }
@@ -1050,7 +1119,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val state = _career.value ?: return
         val member = StaffMember("st_${System.currentTimeMillis()}", name, role, rating, wage, state.manager.nationality)
         commitState(state.copy(staff = state.staff.filterNot { it.role == role } + member))
-        notify("Hired $name!")
+        notify(
+            if (_language.value == AppLanguage.ARABIC) "تم تعيين $name بنجاح!"
+            else "Hired $name!"
+        )
+    }
+
+    fun fireStaff(role: StaffRole) {
+        val state = _career.value ?: return
+        val removed = state.staff.firstOrNull { it.role == role } ?: return
+        commitState(state.copy(staff = state.staff.filterNot { it.role == role }))
+        notify(
+            if (_language.value == AppLanguage.ARABIC) "تم إنهاء عقد ${removed.name}"
+            else "Released ${removed.name}"
+        )
     }
 
     fun sendScout(continent: Continent, focus: String) {
@@ -1127,7 +1209,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startSuccessorInSameWorld(newManagerName: String) {
         val state = _career.value ?: return
-        val weakCandidates = state.clubs.filter { it.reputation <= 38 }.shuffled().take(3).map { it.id }
+        val weakCandidates = state.clubs.map { it.id }
         val newMgr = ManagerProfile(
             id = "mgr_next_${System.currentTimeMillis()}",
             name = newManagerName.ifBlank { "New Coach" },

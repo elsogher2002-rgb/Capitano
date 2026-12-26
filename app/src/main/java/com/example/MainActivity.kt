@@ -24,11 +24,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import coil.Coil
+import coil.ImageLoader
+import coil.compose.AsyncImage
+import coil.memory.MemoryCache
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -51,6 +56,19 @@ enum class AppDestination {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Lean, high-speed image pipeline tuned for low RAM & cool thermals
+        Coil.setImageLoader(
+            ImageLoader.Builder(this)
+                .memoryCache {
+                    MemoryCache.Builder(this)
+                        .maxSizePercent(0.18)
+                        .build()
+                }
+                .crossfade(180)
+                .allowHardware(true)
+                .respectCacheHeaders(false)
+                .build()
+        )
         enableEdgeToEdge()
         setContent {
             val vm: GameViewModel = viewModel()
@@ -105,293 +123,391 @@ class MainActivity : ComponentActivity() {
                     var showMenuSettings by remember { mutableStateOf(false) }
                     var showOnlineLeague by remember { mutableStateOf(false) }
 
-                    val navItemColors = NavigationRailItemDefaults.colors(
+                    val navRailColors = NavigationRailItemDefaults.colors(
                         selectedIconColor = Color(0xFF032110),
-                        selectedTextColor = ChampionshipGold,
+                        selectedTextColor = EmeraldFloodlight,
+                        indicatorColor = EmeraldFloodlight,
+                        unselectedIconColor = MutedSlate,
+                        unselectedTextColor = MutedSlate
+                    )
+                    val navBarColors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Color(0xFF032110),
+                        selectedTextColor = EmeraldFloodlight,
                         indicatorColor = EmeraldFloodlight,
                         unselectedIconColor = MutedSlate,
                         unselectedTextColor = MutedSlate
                     )
 
-                    Scaffold(
-                        snackbarHost = { SnackbarHost(snackbarHostState) },
-                        containerColor = MaterialTheme.colorScheme.background
-                    ) { innerPadding ->
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(innerPadding)
-                        ) {
-                            Row(modifier = Modifier.fillMaxSize()) {
-                                if (activeCareer != null && activeCareer.hasSelectedStarterClub && activeLive == null) {
-                                    val unreadInboxCount = remember(activeCareer.inbox) {
-                                        activeCareer.inbox.count { !it.isRead }
-                                    }
-                                    val marketAlertCount = activeCareer.transferOffers.size
-                                    val pendingJobsCount = activeCareer.pendingJobOffers.size
+                    val showCareerNav = activeCareer != null && activeCareer.hasSelectedStarterClub && activeLive == null
+                    val unreadInboxCount = remember(activeCareer?.inbox) {
+                        activeCareer?.inbox?.count { !it.isRead } ?: 0
+                    }
+                    val marketAlertCount = activeCareer?.transferOffers?.size ?: 0
+                    val pendingJobsCount = activeCareer?.pendingJobOffers?.size ?: 0
 
-                                    NavigationRail(
-                                        containerColor = MaterialTheme.colorScheme.surface,
-                                        header = {
-                                            Column(
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                                                modifier = Modifier.padding(top = 8.dp, bottom = 6.dp)
-                                            ) {
-                                                Image(
-                                                    painter = painterResource(id = R.drawable.ic_capitano_crest_1797554315313),
-                                                    contentDescription = "كابيتانو - Capitano",
-                                                    contentScale = ContentScale.Crop,
-                                                    modifier = Modifier
-                                                        .size(36.dp)
-                                                        .clip(RoundedCornerShape(10.dp))
-                                                        .border(1.dp, ChampionshipGold.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
-                                                )
-                                                Text(
-                                                    text = "كابيتانو",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = ChampionshipGold,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            }
-                                        },
-                                        modifier = Modifier.fillMaxHeight()
-                                    ) {
-                                        NavigationRailItem(
-                                            selected = currentDest == AppDestination.HOME,
-                                            onClick = { currentDest = AppDestination.HOME },
-                                            colors = navItemColors,
-                                            icon = {
-                                                BadgedBox(badge = {
-                                                    if (unreadInboxCount > 0) Badge { Text("$unreadInboxCount") }
-                                                }) {
-                                                    Icon(Icons.Rounded.Home, contentDescription = "Home")
-                                                }
-                                            },
-                                            label = { Text(L10n.text(lang, "الرئيسية", "Home")) }
-                                        )
-                                        NavigationRailItem(
-                                            selected = currentDest == AppDestination.SQUAD,
-                                            onClick = {
-                                                squadInitialTab = 0
-                                                currentDest = AppDestination.SQUAD
-                                            },
-                                            colors = navItemColors,
-                                            icon = { Icon(Icons.Rounded.Groups, contentDescription = "Squad") },
-                                            label = { Text(L10n.text(lang, "التشكيلة", "Squad")) }
-                                        )
-                                        NavigationRailItem(
-                                            selected = currentDest == AppDestination.TRANSFERS,
-                                            onClick = {
-                                                worldInitialTab = 0
-                                                currentDest = AppDestination.TRANSFERS
-                                            },
-                                            colors = navItemColors,
-                                            icon = {
-                                                BadgedBox(badge = {
-                                                    if (marketAlertCount > 0) {
-                                                        Badge { Text("$marketAlertCount") }
-                                                    } else if (activeCareer.isDeadlineDay) {
-                                                        Badge(containerColor = CrimsonRed) { Text("!") }
-                                                    }
-                                                }) {
-                                                    Icon(Icons.Rounded.SwapHoriz, contentDescription = "Transfers")
-                                                }
-                                            },
-                                            label = { Text(L10n.text(lang, "السوق", "Market")) }
-                                        )
-                                        NavigationRailItem(
-                                            selected = currentDest == AppDestination.WORLD,
-                                            onClick = {
-                                                worldInitialTab = 3
-                                                currentDest = AppDestination.WORLD
-                                            },
-                                            colors = navItemColors,
-                                            icon = {
-                                                BadgedBox(badge = {
-                                                    if (pendingJobsCount > 0) Badge(containerColor = ChampionshipGold) {
-                                                        Text("$pendingJobsCount", color = Color.Black)
-                                                    }
-                                                }) {
-                                                    Icon(Icons.Rounded.Public, contentDescription = "World")
-                                                }
-                                            },
-                                            label = { Text(L10n.text(lang, "البطولات", "World")) }
-                                        )
-                                        NavigationRailItem(
-                                            selected = currentDest == AppDestination.CLUB,
-                                            onClick = { currentDest = AppDestination.CLUB },
-                                            colors = navItemColors,
-                                            icon = { Icon(Icons.Rounded.AccountBalance, contentDescription = "Club") },
-                                            label = { Text(L10n.text(lang, "النادي", "Club")) }
-                                        )
-                                        Spacer(Modifier.weight(1f))
-                                        NavigationRailItem(
-                                            selected = currentDest == AppDestination.SETTINGS,
-                                            onClick = { currentDest = AppDestination.SETTINGS },
-                                            colors = navItemColors,
-                                            icon = { Icon(Icons.Rounded.Settings, contentDescription = "Settings") },
-                                            label = { Text(L10n.text(lang, "الإعدادات", "Settings")) }
-                                        )
-                                    }
-                                    VerticalDivider(thickness = 1.dp, color = PitchBorder.copy(alpha = 0.7f))
-                                }
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                        val isCompactWidth = maxWidth < 720.dp
 
-                                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                                    when {
-                                        activeCareer == null && showMenuSettings -> {
-                                            BackHandler { showMenuSettings = false }
-                                            SettingsScreen(
-                                                lang = lang,
-                                                visualTheme = visualTheme,
-                                                ownerSettings = ownerSettings,
-                                                cameraMode = cameraMode,
-                                                commentator = commentator,
-                                                soundEnabled = soundEnabled,
-                                                matchSpeed = matchSpeed,
-                                                vm = vm,
-                                                onBack = { showMenuSettings = false }
-                                            )
-                                        }
-                                        activeCareer == null && showOnlineLeague -> {
-                                            BackHandler { showOnlineLeague = false }
-                                            OnlineLeagueScreen(
-                                                lang = lang,
-                                                onBackToMenu = { showOnlineLeague = false }
-                                            )
-                                        }
-                                        activeCareer == null -> {
-                                            MainMenuScreen(
-                                                lang = lang,
-                                                visualTheme = visualTheme,
-                                                saveSlots = saveSlots,
-                                                pendingSponsorGrants = ownerSettings.pendingSponsorGrants,
-                                                isLoading = isLoading,
-                                                onOpenSettings = { showMenuSettings = true },
-                                                onOpenOnlineLeague = { showOnlineLeague = true },
-                                                onChangeLanguage = vm::setLanguage,
-                                                onChangeTheme = vm::setVisualTheme,
-                                                onLoadSlot = { slotId -> vm.loadCareerSlot(slotId) {} },
-                                                onDeleteSlot = vm::deleteCareerSlot,
-                                                onWatchSponsorAd = {
-                                                    vm.markSponsorAdClicked(SponsorAdHelper.SOURCE_MAIN_MENU)
-                                                    if (!SponsorAdHelper.openSponsorAdInNewPage(context)) {
-                                                        vm.notify(L10n.text(lang, "تعذر فتح المتصفح", "Could not open browser"))
+                        Scaffold(
+                            snackbarHost = { SnackbarHost(snackbarHostState) },
+                            containerColor = MaterialTheme.colorScheme.background,
+                            bottomBar = {
+                                if (showCareerNav && isCompactWidth) {
+                                    Column(modifier = Modifier.fillMaxWidth().background(PitchSurface)) {
+                                        HorizontalDivider(thickness = 1.dp, color = Color.White.copy(alpha = 0.06f))
+                                        NavigationBar(
+                                            containerColor = PitchSurface,
+                                            tonalElevation = 0.dp,
+                                            windowInsets = WindowInsets.navigationBars
+                                        ) {
+                                            NavigationBarItem(
+                                                selected = currentDest == AppDestination.HOME,
+                                                onClick = { currentDest = AppDestination.HOME },
+                                                colors = navBarColors,
+                                                icon = {
+                                                    BadgedBox(badge = {
+                                                        if (unreadInboxCount > 0) Badge(containerColor = CrimsonRed) { Text("$unreadInboxCount") }
+                                                    }) {
+                                                        Icon(Icons.Rounded.Home, contentDescription = "Home")
                                                     }
                                                 },
-                                                onCreateCareer = { slotId, mName, nat, app, mode, cName, cCity, cPri, cSec, cPat, philosophy ->
-                                                    vm.createNewCareer(slotId, mName, nat, app, mode, cName, cCity, cPri, cSec, cPat, philosophy) {}
-                                                }
+                                                label = { Text(L10n.text(lang, "الرئيسية", "Home"), maxLines = 1) }
                                             )
-                                        }
-                                        !activeCareer.hasSelectedStarterClub -> {
-                                            BackHandler { vm.exitToMainMenu() }
-                                            StarterClubSelectionScreen(
-                                                lang = lang,
-                                                career = activeCareer,
-                                                onSelectClub = vm::selectStarterClub
+                                            NavigationBarItem(
+                                                selected = currentDest == AppDestination.SQUAD,
+                                                onClick = {
+                                                    squadInitialTab = 0
+                                                    currentDest = AppDestination.SQUAD
+                                                },
+                                                colors = navBarColors,
+                                                icon = { Icon(Icons.Rounded.Groups, contentDescription = "Squad") },
+                                                label = { Text(L10n.text(lang, "التشكيلة", "Squad"), maxLines = 1) }
                                             )
-                                        }
-                                        activeLive != null -> {
-                                            LiveMatchScreen(
-                                                lang = lang,
-                                                career = activeCareer,
-                                                live = activeLive,
-                                                speed = matchSpeed,
-                                                isPaused = isPaused,
-                                                cameraMode = cameraMode,
-                                                commentator = commentator,
-                                                vm = vm,
-                                                onMatchFinished = { currentDest = AppDestination.HOME }
-                                            )
-                                        }
-                                        else -> {
-                                            if (currentDest != AppDestination.HOME) {
-                                                BackHandler { currentDest = AppDestination.HOME }
-                                            }
-                                            Crossfade(
-                                                targetState = currentDest,
-                                                animationSpec = tween(durationMillis = 150),
-                                                label = "career_dest"
-                                            ) { dest ->
-                                                when (dest) {
-                                                    AppDestination.HOME -> DashboardScreen(
-                                                        lang = lang,
-                                                        career = activeCareer,
-                                                        nextFixture = vm.nextLeagueFixture(),
-                                                        vm = vm,
-                                                        onNavigateToMatch = {},
-                                                        onNavigateToJobs = {
-                                                            worldInitialTab = 2
-                                                            currentDest = AppDestination.TRANSFERS
-                                                        },
-                                                        onNavigateToMarket = {
-                                                            worldInitialTab = 0
-                                                            currentDest = AppDestination.TRANSFERS
-                                                        },
-                                                        onNavigateToExtras = { currentDest = AppDestination.CLUB },
-                                                        onNavigateToTactics = {
-                                                            squadInitialTab = 0
-                                                            currentDest = AppDestination.SQUAD
-                                                        },
-                                                        onNavigateToSquadList = {
-                                                            squadInitialTab = 1
-                                                            currentDest = AppDestination.SQUAD
-                                                        },
-                                                        onNavigateToTraining = {
-                                                            squadInitialTab = 3
-                                                            currentDest = AppDestination.SQUAD
-                                                        },
-                                                        onNavigateToWorld = {
-                                                            worldInitialTab = 3
-                                                            currentDest = AppDestination.WORLD
+                                            NavigationBarItem(
+                                                selected = currentDest == AppDestination.TRANSFERS,
+                                                onClick = {
+                                                    worldInitialTab = 0
+                                                    currentDest = AppDestination.TRANSFERS
+                                                },
+                                                colors = navBarColors,
+                                                icon = {
+                                                    BadgedBox(badge = {
+                                                        if (marketAlertCount > 0) {
+                                                            Badge { Text("$marketAlertCount") }
+                                                        } else if (activeCareer?.isDeadlineDay == true) {
+                                                            Badge(containerColor = CrimsonRed) { Text("!") }
                                                         }
-                                                    )
-                                                    AppDestination.SQUAD -> SquadTacticsScreen(
-                                                        lang = lang,
-                                                        career = activeCareer,
-                                                        vm = vm,
-                                                        initialTab = squadInitialTab,
-                                                        onNavigateToMatch = {}
-                                                    )
-                                                    AppDestination.TRANSFERS -> TransfersWorldScreen(
-                                                        lang = lang,
-                                                        career = activeCareer,
-                                                        vm = vm,
-                                                        initialTab = worldInitialTab,
-                                                        onNavigateToMatch = {}
-                                                    )
-                                                    AppDestination.WORLD -> TransfersWorldScreen(
-                                                        lang = lang,
-                                                        career = activeCareer,
-                                                        vm = vm,
-                                                        initialTab = 3,
-                                                        onNavigateToMatch = {}
-                                                    )
-                                                    AppDestination.CLUB -> ClubExtrasScreen(
-                                                        lang = lang,
-                                                        visualTheme = visualTheme,
-                                                        career = activeCareer,
-                                                        vm = vm,
-                                                        onExitToMenu = vm::exitToMainMenu,
-                                                        onNavigateToMatch = {}
-                                                    )
-                                                    AppDestination.SETTINGS -> SettingsScreen(
-                                                        lang = lang,
-                                                        visualTheme = visualTheme,
-                                                        ownerSettings = ownerSettings,
-                                                        cameraMode = cameraMode,
-                                                        commentator = commentator,
-                                                        soundEnabled = soundEnabled,
-                                                        matchSpeed = matchSpeed,
-                                                        vm = vm
-                                                    )
-                                                }
-                                            }
+                                                    }) {
+                                                        Icon(Icons.Rounded.SwapHoriz, contentDescription = "Transfers")
+                                                    }
+                                                },
+                                                label = { Text(L10n.text(lang, "السوق", "Market"), maxLines = 1) }
+                                            )
+                                            NavigationBarItem(
+                                                selected = currentDest == AppDestination.WORLD,
+                                                onClick = {
+                                                    worldInitialTab = 3
+                                                    currentDest = AppDestination.WORLD
+                                                },
+                                                colors = navBarColors,
+                                                icon = {
+                                                    BadgedBox(badge = {
+                                                        if (pendingJobsCount > 0) Badge(containerColor = ChampionshipGold) {
+                                                            Text("$pendingJobsCount", color = Color.Black)
+                                                        }
+                                                    }) {
+                                                        Icon(Icons.Rounded.Public, contentDescription = "World")
+                                                    }
+                                                },
+                                                label = { Text(L10n.text(lang, "البطولات", "World"), maxLines = 1) }
+                                            )
+                                            NavigationBarItem(
+                                                selected = currentDest == AppDestination.CLUB || currentDest == AppDestination.SETTINGS,
+                                                onClick = { currentDest = AppDestination.CLUB },
+                                                colors = navBarColors,
+                                                icon = { Icon(Icons.Rounded.AccountBalance, contentDescription = "Club") },
+                                                label = { Text(L10n.text(lang, "النادي", "Club"), maxLines = 1) }
+                                            )
                                         }
                                     }
                                 }
                             }
+                        ) { innerPadding ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(innerPadding)
+                            ) {
+                                Row(modifier = Modifier.fillMaxSize()) {
+                                    if (showCareerNav && !isCompactWidth) {
+                                        NavigationRail(
+                                            containerColor = PitchSurface,
+                                            header = {
+                                                Column(
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                                    modifier = Modifier.padding(top = 10.dp, bottom = 8.dp)
+                                                ) {
+                                                    val isPreviewCrest = LocalInspectionMode.current
+                                                    AsyncImage(
+                                                        model = R.drawable.ic_capitano_crest_1797554315313,
+                                                        contentDescription = "كابيتانو - Capitano",
+                                                        contentScale = ContentScale.Crop,
+                                                        placeholder = if (isPreviewCrest) painterResource(id = R.drawable.ic_capitano_crest_1797554315313) else null,
+                                                        modifier = Modifier
+                                                            .size(36.dp)
+                                                            .clip(RoundedCornerShape(10.dp))
+                                                            .border(1.dp, ChampionshipGold.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                                                    )
+                                                    Text(
+                                                        text = "كابيتانو",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = ChampionshipGold,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxHeight()
+                                        ) {
+                                            NavigationRailItem(
+                                                selected = currentDest == AppDestination.HOME,
+                                                onClick = { currentDest = AppDestination.HOME },
+                                                colors = navRailColors,
+                                                icon = {
+                                                    BadgedBox(badge = {
+                                                        if (unreadInboxCount > 0) Badge(containerColor = CrimsonRed) { Text("$unreadInboxCount") }
+                                                    }) {
+                                                        Icon(Icons.Rounded.Home, contentDescription = "Home")
+                                                    }
+                                                },
+                                                label = { Text(L10n.text(lang, "الرئيسية", "Home")) }
+                                            )
+                                            NavigationRailItem(
+                                                selected = currentDest == AppDestination.SQUAD,
+                                                onClick = {
+                                                    squadInitialTab = 0
+                                                    currentDest = AppDestination.SQUAD
+                                                },
+                                                colors = navRailColors,
+                                                icon = { Icon(Icons.Rounded.Groups, contentDescription = "Squad") },
+                                                label = { Text(L10n.text(lang, "التشكيلة", "Squad")) }
+                                            )
+                                            NavigationRailItem(
+                                                selected = currentDest == AppDestination.TRANSFERS,
+                                                onClick = {
+                                                    worldInitialTab = 0
+                                                    currentDest = AppDestination.TRANSFERS
+                                                },
+                                                colors = navRailColors,
+                                                icon = {
+                                                    BadgedBox(badge = {
+                                                        if (marketAlertCount > 0) {
+                                                            Badge { Text("$marketAlertCount") }
+                                                        } else if (activeCareer?.isDeadlineDay == true) {
+                                                            Badge(containerColor = CrimsonRed) { Text("!") }
+                                                        }
+                                                    }) {
+                                                        Icon(Icons.Rounded.SwapHoriz, contentDescription = "Transfers")
+                                                    }
+                                                },
+                                                label = { Text(L10n.text(lang, "السوق", "Market")) }
+                                            )
+                                            NavigationRailItem(
+                                                selected = currentDest == AppDestination.WORLD,
+                                                onClick = {
+                                                    worldInitialTab = 3
+                                                    currentDest = AppDestination.WORLD
+                                                },
+                                                colors = navRailColors,
+                                                icon = {
+                                                    BadgedBox(badge = {
+                                                        if (pendingJobsCount > 0) Badge(containerColor = ChampionshipGold) {
+                                                            Text("$pendingJobsCount", color = Color.Black)
+                                                        }
+                                                    }) {
+                                                        Icon(Icons.Rounded.Public, contentDescription = "World")
+                                                    }
+                                                },
+                                                label = { Text(L10n.text(lang, "البطولات", "World")) }
+                                            )
+                                            NavigationRailItem(
+                                                selected = currentDest == AppDestination.CLUB,
+                                                onClick = { currentDest = AppDestination.CLUB },
+                                                colors = navRailColors,
+                                                icon = { Icon(Icons.Rounded.AccountBalance, contentDescription = "Club") },
+                                                label = { Text(L10n.text(lang, "النادي", "Club")) }
+                                            )
+                                            Spacer(Modifier.weight(1f))
+                                            NavigationRailItem(
+                                                selected = currentDest == AppDestination.SETTINGS,
+                                                onClick = { currentDest = AppDestination.SETTINGS },
+                                                colors = navRailColors,
+                                                icon = { Icon(Icons.Rounded.Settings, contentDescription = "Settings") },
+                                                label = { Text(L10n.text(lang, "الإعدادات", "Settings")) }
+                                            )
+                                        }
+                                        VerticalDivider(thickness = 1.dp, color = Color.White.copy(alpha = 0.06f))
+                                    }
+
+                                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                        when {
+                                            activeCareer == null && showMenuSettings -> {
+                                                BackHandler { showMenuSettings = false }
+                                                SettingsScreen(
+                                                    lang = lang,
+                                                    visualTheme = visualTheme,
+                                                    ownerSettings = ownerSettings,
+                                                    cameraMode = cameraMode,
+                                                    commentator = commentator,
+                                                    soundEnabled = soundEnabled,
+                                                    matchSpeed = matchSpeed,
+                                                    vm = vm,
+                                                    onBack = { showMenuSettings = false }
+                                                )
+                                            }
+                                            activeCareer == null && showOnlineLeague -> {
+                                                BackHandler { showOnlineLeague = false }
+                                                OnlineLeagueScreen(
+                                                    lang = lang,
+                                                    onBackToMenu = { showOnlineLeague = false }
+                                                )
+                                            }
+                                            activeCareer == null -> {
+                                                MainMenuScreen(
+                                                    lang = lang,
+                                                    visualTheme = visualTheme,
+                                                    saveSlots = saveSlots,
+                                                    pendingSponsorGrants = ownerSettings.pendingSponsorGrants,
+                                                    isLoading = isLoading,
+                                                    onOpenSettings = { showMenuSettings = true },
+                                                    onOpenOnlineLeague = { showOnlineLeague = true },
+                                                    onChangeLanguage = vm::setLanguage,
+                                                    onChangeTheme = vm::setVisualTheme,
+                                                    onLoadSlot = { slotId -> vm.loadCareerSlot(slotId) {} },
+                                                    onDeleteSlot = vm::deleteCareerSlot,
+                                                    onWatchSponsorAd = {
+                                                        vm.markSponsorAdClicked(SponsorAdHelper.SOURCE_MAIN_MENU)
+                                                        if (!SponsorAdHelper.openSponsorAdInNewPage(context)) {
+                                                            vm.notify(L10n.text(lang, "تعذر فتح المتصفح", "Could not open browser"))
+                                                        }
+                                                    },
+                                                    onCreateCareer = { slotId, mName, nat, app, mode, cName, cCity, cPri, cSec, cPat, philosophy ->
+                                                        vm.createNewCareer(slotId, mName, nat, app, mode, cName, cCity, cPri, cSec, cPat, philosophy) {}
+                                                    }
+                                                )
+                                            }
+                                            !activeCareer.hasSelectedStarterClub -> {
+                                                BackHandler { vm.exitToMainMenu() }
+                                                StarterClubSelectionScreen(
+                                                    lang = lang,
+                                                    career = activeCareer,
+                                                    onSelectClub = vm::selectStarterClub
+                                                )
+                                            }
+                                            activeLive != null -> {
+                                                LiveMatchScreen(
+                                                    lang = lang,
+                                                    career = activeCareer,
+                                                    live = activeLive,
+                                                    speed = matchSpeed,
+                                                    isPaused = isPaused,
+                                                    cameraMode = cameraMode,
+                                                    commentator = commentator,
+                                                    vm = vm,
+                                                    onMatchFinished = { currentDest = AppDestination.HOME }
+                                                )
+                                            }
+                                            else -> {
+                                                if (currentDest != AppDestination.HOME) {
+                                                    BackHandler { currentDest = AppDestination.HOME }
+                                                }
+                                                Crossfade(
+                                                    targetState = currentDest,
+                                                    animationSpec = tween(durationMillis = 150),
+                                                    label = "career_dest"
+                                                ) { dest ->
+                                                    when (dest) {
+                                                        AppDestination.HOME -> DashboardScreen(
+                                                            lang = lang,
+                                                            career = activeCareer,
+                                                            nextFixture = vm.nextLeagueFixture(),
+                                                            vm = vm,
+                                                            onNavigateToMatch = {},
+                                                            onNavigateToJobs = {
+                                                                worldInitialTab = 2
+                                                                currentDest = AppDestination.TRANSFERS
+                                                            },
+                                                            onNavigateToMarket = {
+                                                                worldInitialTab = 0
+                                                                currentDest = AppDestination.TRANSFERS
+                                                            },
+                                                            onNavigateToExtras = { currentDest = AppDestination.CLUB },
+                                                            onNavigateToTactics = {
+                                                                squadInitialTab = 0
+                                                                currentDest = AppDestination.SQUAD
+                                                            },
+                                                            onNavigateToSquadList = {
+                                                                squadInitialTab = 1
+                                                                currentDest = AppDestination.SQUAD
+                                                            },
+                                                            onNavigateToTraining = {
+                                                                squadInitialTab = 3
+                                                                currentDest = AppDestination.SQUAD
+                                                            },
+                                                            onNavigateToWorld = {
+                                                                worldInitialTab = 3
+                                                                currentDest = AppDestination.WORLD
+                                                            },
+                                                            onOpenSettings = {
+                                                                currentDest = AppDestination.SETTINGS
+                                                            }
+                                                        )
+                                                        AppDestination.SQUAD -> SquadTacticsScreen(
+                                                            lang = lang,
+                                                            career = activeCareer,
+                                                            vm = vm,
+                                                            initialTab = squadInitialTab,
+                                                            onNavigateToMatch = {}
+                                                        )
+                                                        AppDestination.TRANSFERS -> TransfersWorldScreen(
+                                                            lang = lang,
+                                                            career = activeCareer,
+                                                            vm = vm,
+                                                            initialTab = worldInitialTab,
+                                                            onNavigateToMatch = {}
+                                                        )
+                                                        AppDestination.WORLD -> TransfersWorldScreen(
+                                                            lang = lang,
+                                                            career = activeCareer,
+                                                            vm = vm,
+                                                            initialTab = 3,
+                                                            onNavigateToMatch = {}
+                                                        )
+                                                        AppDestination.CLUB -> ClubExtrasScreen(
+                                                            lang = lang,
+                                                            visualTheme = visualTheme,
+                                                            career = activeCareer,
+                                                            vm = vm,
+                                                            onExitToMenu = vm::exitToMainMenu,
+                                                            onNavigateToMatch = {}
+                                                        )
+                                                        AppDestination.SETTINGS -> SettingsScreen(
+                                                            lang = lang,
+                                                            visualTheme = visualTheme,
+                                                            ownerSettings = ownerSettings,
+                                                            cameraMode = cameraMode,
+                                                            commentator = commentator,
+                                                            soundEnabled = soundEnabled,
+                                                            matchSpeed = matchSpeed,
+                                                            vm = vm,
+                                                            onBack = { currentDest = AppDestination.HOME }
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
 
                             // Non-blocking translucent progress indicator during heavy background world/season ops
                             if (isLoading && activeCareer != null) {
@@ -444,10 +560,12 @@ class MainActivity : ComponentActivity() {
                                                 .height(118.dp)
                                                 .clip(RoundedCornerShape(14.dp))
                                         ) {
-                                            Image(
-                                                painter = painterResource(id = R.drawable.img_trophy_cabinet_1797296945509),
+                                            val isPreviewTrophy = LocalInspectionMode.current
+                                            AsyncImage(
+                                                model = R.drawable.img_trophy_cabinet_1797296945509,
                                                 contentDescription = "Trophy Celebration",
                                                 contentScale = ContentScale.Crop,
+                                                placeholder = if (isPreviewTrophy) painterResource(id = R.drawable.img_trophy_cabinet_1797296945509) else null,
                                                 modifier = Modifier.fillMaxSize()
                                             )
                                             Box(
@@ -626,6 +744,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         null -> Unit
+                    }
                     }
                 }
             }

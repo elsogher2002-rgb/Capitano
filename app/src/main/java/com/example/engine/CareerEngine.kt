@@ -8,6 +8,53 @@ import kotlin.random.Random
 
 object CareerEngine {
 
+    data class SeasonCalendarInfo(
+        val week: Int,
+        val monthAr: String,
+        val monthEn: String,
+        val isWindowOpen: Boolean,
+        val isDeadlineDay: Boolean,
+        val windowLabelAr: String,
+        val windowLabelEn: String
+    )
+
+    fun getSeasonCalendar(week: Int): SeasonCalendarInfo {
+        val w = week.coerceAtLeast(1)
+        val (monthAr, monthEn) = when {
+            w in 1..4 -> "أغسطس" to "Aug"
+            w in 5..7 -> "سبتمبر" to "Sep"
+            w in 8..10 -> "أكتوبر" to "Oct"
+            w in 11..13 -> "نوفمبر" to "Nov"
+            w in 14..15 -> "ديسمبر" to "Dec"
+            w in 16..19 -> "يناير" to "Jan"
+            w in 20..22 -> "فبراير" to "Feb"
+            w in 23..25 -> "مارس" to "Mar"
+            w in 26..28 -> "أبريل" to "Apr"
+            else -> "مايو" to "May"
+        }
+        val isSummer = w in 1..4
+        val isWinter = w in 16..19
+        val isOpen = isSummer || isWinter
+        val isDeadline = w == 4 || w == 19
+        val (lblAr, lblEn) = when {
+            w == 4 -> "آخر يوم في ميركاتو الصيف" to "Summer Deadline Day"
+            w == 19 -> "آخر يوم في ميركاتو يناير" to "January Deadline Day"
+            isSummer -> "الميركاتو الصيفي مفتوح (أغسطس)" to "Summer Window Open (Aug)"
+            isWinter -> "الميركاتو الشتوي مفتوح (يناير)" to "Winter Window Open (Jan)"
+            w < 16 -> "الميركاتو مغلق • يفتح في يناير" to "Window Closed • Opens Jan (W16)"
+            else -> "الميركاتو مغلق • يفتح في الصيف" to "Window Closed • Opens Summer (W1)"
+        }
+        return SeasonCalendarInfo(
+            week = w,
+            monthAr = monthAr,
+            monthEn = monthEn,
+            isWindowOpen = isOpen,
+            isDeadlineDay = isDeadline,
+            windowLabelAr = lblAr,
+            windowLabelEn = lblEn
+        )
+    }
+
     fun selectStarterClub(state: CareerSaveState, clubId: String): CareerSaveState {
         val club = state.clubs.firstOrNull { it.id == clubId } ?: return state
         val tactics = WorldGenerator.buildBestTacticsForClub(clubId, state.players)
@@ -404,8 +451,9 @@ object CareerEngine {
             }
         }
 
-        val transferOpen = nextWeek <= 6 || (nextWeek in 14..17)
-        val deadlineDay = nextWeek == 6 || nextWeek == 17
+        val cal = getSeasonCalendar(nextWeek)
+        val transferOpen = cal.isWindowOpen
+        val deadlineDay = cal.isDeadlineDay
 
         // Live World AI-to-AI Transfers when window is open
         val (worldTransferPlayers, worldTransferClubs, worldTransferNews) = if (transferOpen && rng.nextInt(100) < (if (deadlineDay) 85 else 42)) {
@@ -489,10 +537,10 @@ object CareerEngine {
                 rng = rng
             )
         } else {
+            // Realistic timing: automatic job offers ONLY arrive during Start of Season (finishSeasonAndAdvance)
+            // or Mid-Season January window (Weeks 16-19). No random mid-season streak spam!
             val trigger = when {
-                newStreak >= 5 && newStreak % 5 == 0 -> JobOfferTrigger.WIN_STREAK
-                nextWeek in 13..17 && newAiMoves.isNotEmpty() -> JobOfferTrigger.WINTER_WINDOW
-                newAiMoves.isNotEmpty() && updatedManager.reputation >= 2200 -> JobOfferTrigger.BIG_CLUB_CRISIS
+                nextWeek in 16..19 -> JobOfferTrigger.WINTER_WINDOW
                 else -> JobOfferTrigger.NONE
             }
             evaluateJobOffers(
@@ -881,25 +929,25 @@ object CareerEngine {
     ): CareerSaveState {
         if (trigger == JobOfferTrigger.NONE) return state
 
-        val isEndOfSeason = trigger == JobOfferTrigger.END_OF_SEASON ||
+        val isStartOfSeason = trigger == JobOfferTrigger.END_OF_SEASON ||
             (trigger == JobOfferTrigger.TROPHY_WON && state.currentWeek == 1 && state.seasonNumber > 1)
+        val isMidSeasonWindow = trigger == JobOfferTrigger.WINTER_WINDOW && state.currentWeek in 16..19
 
-        // Hard Guards: never in first 5-6 matches/weeks (except end-of-season turnover), never <3 weeks at club, never during cooldown
-        if (!bypassStartAndTenure && !isEndOfSeason && state.currentWeek <= 6) return state
+        // Strict Realistic Timing: automatic offers ONLY arrive at Start of Season or Mid-Season January (W16-W19).
+        // bypassStartAndTenure is reserved for sacked / resigned coaches needing immediate rebuild offers.
+        if (!bypassStartAndTenure && !isStartOfSeason && !isMidSeasonWindow) return state
         if (!bypassStartAndTenure && state.weeksAtCurrentClub < 3) return state
         if (state.currentWeek < state.offerCooldownUntilWeek) return state
-        if (state.offersReceivedThisSeason >= 4) return state
+        if (state.offersReceivedThisSeason >= 2 && !bypassStartAndTenure) return state
         if (state.pendingJobOffers.size >= 2) return state
 
         val maxSimultaneousRoom = (2 - state.pendingJobOffers.size).coerceAtLeast(0)
-        val seasonRoom = (4 - state.offersReceivedThisSeason).coerceAtLeast(0)
-        val desiredCount = when (trigger) {
-            JobOfferTrigger.END_OF_SEASON -> rng.nextInt(1, 3) // 1-2 offers
-            JobOfferTrigger.TROPHY_WON -> rng.nextInt(1, 3) // 1-2 offers
-            JobOfferTrigger.WIN_STREAK -> 1
-            JobOfferTrigger.WINTER_WINDOW -> if (rng.nextInt(100) < 60) 1 else 0
-            JobOfferTrigger.BIG_CLUB_CRISIS -> if (rng.nextInt(100) < 55) 1 else 0
-            JobOfferTrigger.NONE -> 0
+        val seasonRoom = if (bypassStartAndTenure) maxSimultaneousRoom else (2 - state.offersReceivedThisSeason).coerceAtLeast(0)
+        val desiredCount = when {
+            bypassStartAndTenure -> rng.nextInt(1, 3) // Immediate 1-2 rebuild offers after resigning/sacking
+            trigger == JobOfferTrigger.END_OF_SEASON || trigger == JobOfferTrigger.TROPHY_WON -> rng.nextInt(1, 3)
+            trigger == JobOfferTrigger.WINTER_WINDOW -> if (rng.nextInt(100) < 65) 1 else 0
+            else -> 0
         }.coerceAtMost(minOf(maxSimultaneousRoom, seasonRoom))
 
         if (desiredCount <= 0) return state
@@ -916,10 +964,10 @@ object CareerEngine {
 
         val (minClubRep, maxClubRep) = when {
             canReceiveMegaClub -> 72 to 99
-            rep >= 2800 -> 62 to minOf(licenseMax + 4, 85)
-            rep >= 1200 -> 48 to minOf(licenseMax + 4, 78)
-            rep >= 350 -> 34 to minOf(licenseMax + 4, 62)
-            else -> 20 to minOf(licenseMax + 2, 38 + rep / 25)
+            rep >= 2800 -> 70 to minOf(maxOf(licenseMax + 4, 85), 85)
+            rep >= 1200 -> 64 to minOf(maxOf(licenseMax + 4, 80), 82)
+            rep >= 350 -> 58 to minOf(maxOf(licenseMax + 4, 75), 76)
+            else -> 50 to minOf(maxOf(licenseMax + 2, 72), 72 + rep / 25)
         }
 
         val activeOfferClubIds = state.pendingJobOffers.map { it.clubId }.toSet()

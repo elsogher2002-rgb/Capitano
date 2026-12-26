@@ -113,6 +113,76 @@ object GameActions {
         )
     }
 
+    fun resignFromClub(state: CareerSaveState): CareerSaveState {
+        val club = state.clubs.firstOrNull { it.id == state.activeClubId } ?: return state
+        val league = state.leagues.firstOrNull { it.id == club.leagueId }
+        val finalPos = league?.standings
+            ?.sortedWith(compareByDescending<StandingRow> { it.points }.thenByDescending { it.goalDifference }.thenByDescending { it.goalsFor })
+            ?.indexOfFirst { it.clubId == club.id }
+            ?.takeIf { it >= 0 }?.plus(1) ?: 1
+
+        val cvEntry = CvEntry(
+            season = state.seasonNumber,
+            clubId = club.id,
+            clubNameAr = club.nameAr,
+            clubNameEn = club.nameEn,
+            leagueNameAr = league?.nameAr ?: "",
+            leagueNameEn = league?.nameEn ?: "",
+            matches = state.manager.stats.matches,
+            wins = state.manager.stats.wins,
+            draws = state.manager.stats.draws,
+            losses = state.manager.stats.losses,
+            finalPosition = finalPos,
+            trophiesWon = emptyList(),
+            noteAr = "استقالة",
+            noteEn = "Resigned"
+        )
+
+        val newsItem = NewsArticle(
+            id = "resign_${club.id}_s${state.seasonNumber}_w${state.currentWeek}",
+            week = state.currentWeek,
+            season = state.seasonNumber,
+            headlineAr = "عاجل: ${state.manager.name} يقدم استقالته من تدريب ${club.nameAr}!",
+            headlineEn = "BREAKING: ${state.manager.name} Resigns as ${club.nameEn} Manager!",
+            bodyAr = "المدرب أصبح حراً الآن ومستعد لتلقي عروض الأندية حول العالم.",
+            bodyEn = "The manager is now a free agent and open to new offers across world football.",
+            category = "MANAGER"
+        )
+
+        val inboxItem = InboxMessage(
+            id = "msg_resign_${state.seasonNumber}_${state.currentWeek}",
+            senderName = "إدارة ${club.nameAr}",
+            senderType = MessageSenderType.BOARD,
+            titleAr = "تم قبول استقالتك من ${club.nameAr}",
+            titleEn = "Resignation Accepted by ${club.nameEn}",
+            bodyAr = "نتمنى لك التوفيق في خطوتك القادمة. يمكنك اختيار نادٍ جديد الآن من قسم الوظائف.",
+            bodyEn = "We wish you the best in your next chapter. Review new club offers in the Jobs Hub.",
+            week = state.currentWeek
+        )
+
+        val clearedState = state.copy(
+            activeClubId = "",
+            isSacked = false,
+            weeksAtCurrentClub = 0,
+            pendingJobOffers = emptyList(),
+            offerCooldownUntilWeek = 0,
+            manager = state.manager.copy(
+                weeklySalary = 0L,
+                contractYearsLeft = 0,
+                releaseClause = 0L,
+                cvHistory = state.manager.cvHistory + cvEntry
+            ),
+            news = (listOf(newsItem) + state.news).take(40),
+            inbox = (listOf(inboxItem) + state.inbox).take(35)
+        )
+
+        return CareerEngine.evaluateJobOffers(
+            state = clearedState,
+            trigger = CareerEngine.JobOfferTrigger.WINTER_WINDOW,
+            bypassStartAndTenure = true
+        )
+    }
+
     fun rejectJobOffer(state: CareerSaveState, offerId: String): CareerSaveState {
         val offer = state.pendingJobOffers.firstOrNull { it.id == offerId }
         val blocked = if (offer != null) (state.rejectedClubIdsThisSeason + offer.clubId).distinct() else state.rejectedClubIdsThisSeason
@@ -181,8 +251,8 @@ object GameActions {
         }
         if (!state.transferWindowOpen && !target.isLegendCard) {
             return ClubBidOutcome.Rejected(
-                "نافذة الانتقالات مغلقة حالياً (الصيفية W1–W6 والشتوية W14–W17) — التعاقد مع اللاعبين الأحرار متاح طوال العام.",
-                "Transfer window is closed (Summer W1–W6, Winter W14–W17) — Free Agents remain available year-round."
+                "نافذة الانتقالات مغلقة حالياً (الصيفية: أغسطس W1–W4 • الشتوية: يناير W16–W19) — التعاقد مع الأحرار متاح طوال العام.",
+                "Transfer window is closed (Summer: Aug W1–W4, Winter: Jan W16–W19) — Free Agents remain available year-round."
             )
         }
         if (!isLoan && offerFee > club.transferBudget) {
@@ -323,7 +393,7 @@ object GameActions {
         }
 
         if (!state.transferWindowOpen && target.clubId != "FREE_AGENT" && !target.isLegendCard) {
-            return state to "Transfer window is closed! Wait for Winter (W14–W17) or Summer (W1–W6), or sign a Free Agent."
+            return state to "Transfer window is closed! Wait for Summer (Aug W1–W4) or January (W16–W19), or sign a Free Agent."
         }
 
         // Club acceptance verification
@@ -413,6 +483,7 @@ object GameActions {
     }
 
     fun sellPlayer(state: CareerSaveState, playerId: String): CareerSaveState {
+        if (!state.transferWindowOpen) return state
         val club = state.clubs.firstOrNull { it.id == state.activeClubId } ?: return state
         val player = state.players.firstOrNull { it.id == playerId && it.clubId == club.id } ?: return state
         val buyer = state.clubs.filter { it.id != club.id && it.reputation >= 45 }.randomOrNull() ?: return state
@@ -763,25 +834,51 @@ object GameActions {
     fun answerPressConference(state: CareerSaveState, tone: String, rivalClubId: String?): CareerSaveState {
         val club = state.clubs.firstOrNull { it.id == state.activeClubId } ?: return state
         val (moraleDelta, fanDelta, boardDelta, repDelta, relDelta, quoteAr, quoteEn) = when (tone) {
-            "MIND_GAMES" -> PressOutcome(6, 7, 2, 35, -18,
+            "RESPECT_FANS" -> PressOutcome(5, 11, 6, 30, 6,
+                "${state.manager.name}: جماهير ${club.nameAr} هي قلب النادي، وسنقاتل لإسعادهم في كل دقيقة!",
+                "${state.manager.name}: Our supporters are the soul of ${club.nameEn}—we fight for every single one of them!")
+            "MIND_GAMES" -> PressOutcome(6, 5, 1, 35, -18,
                 "${state.manager.name}: نعلم نقاط ضعف المنافس وسنفرض أسلوبنا من الدقيقة الأولى!",
                 "${state.manager.name}: We know their weaknesses and we're coming for all 3 points!")
             "CONFIDENT" -> PressOutcome(4, 5, 5, 25, 0,
                 "${state.manager.name}: أثق تماماً في لاعبي فريقي وجاهزيتنا للمواجهة.",
                 "${state.manager.name}: I have total faith in my squad's preparation and hunger.")
+            "ANGRY_FANS" -> PressOutcome(-8, -14, -9, -20, -10,
+                "${state.manager.name}: على الجمهور التوقف عن الانتقاد غير العادل! الضغط لا يساعد أحداً!",
+                "${state.manager.name}: Supporters need to stop complaining! Unfair criticism only hurts the locker room!")
             else -> PressOutcome(2, 3, 6, 15, 10,
                 "${state.manager.name}: نحترم كل خصم والحديث الحقيقي سيكون داخل المستطيل الأخضر.",
                 "${state.manager.name}: We respect our opponents—we will do our talking on the pitch.")
         }
 
+        val isPositiveTone = tone != "ANGRY_FANS"
         val updatedRel = if (rivalClubId != null) {
             state.managerRelationships + (rivalClubId to ((state.managerRelationships[rivalClubId] ?: 0) + relDelta).coerceIn(-100, 100))
         } else state.managerRelationships
 
+        val fanReplyPost = SocialPost(
+            id = "fan_react_${state.currentWeek}",
+            handle = if (isPositiveTone) "@Ultras_${club.shortName}" else "@AngryFans_${club.shortName}",
+            authorName = if (isPositiveTone) "صوت الجماهير" else "رد فعل غاضب",
+            textAr = if (isPositiveTone) {
+                "كلمات محترمة من ${state.manager.name}! كل المدرجات خلفك في المباراة القادمة 👏🔥"
+            } else {
+                "تصريح مرفوض من ${state.manager.name}! احترم جماهير ${club.nameAr} اللي دايماً في ضهر النادي 😡"
+            },
+            textEn = if (isPositiveTone) {
+                "Class response from ${state.manager.name}! The stands are 100% behind you next match 👏🔥"
+            } else {
+                "Unacceptable comments from ${state.manager.name}! Respect the ${club.nameEn} supporters 😡"
+            },
+            likes = if (isPositiveTone) 5100 else 6400,
+            isPositive = isPositiveTone,
+            week = state.currentWeek
+        )
+
         return state.copy(
             pressConferenceWeekCompleted = state.currentWeek,
             managerRelationships = updatedRel,
-            manager = state.manager.copy(reputation = (state.manager.reputation + repDelta).coerceAtMost(10000)),
+            manager = state.manager.copy(reputation = (state.manager.reputation + repDelta).coerceAtLeast(50).coerceAtMost(10000)),
             clubs = state.clubs.map { c ->
                 if (c.id == club.id) c.copy(
                     fanHappiness = (c.fanHappiness + fanDelta).coerceIn(0, 100),
@@ -790,18 +887,19 @@ object GameActions {
             },
             players = state.players.map { p ->
                 if (p.clubId == club.id && p.youthTier == YouthTier.FIRST_TEAM) {
-                    p.copy(morale = (p.morale + moraleDelta).coerceIn(0, 100))
+                    p.copy(morale = (p.morale + moraleDelta).coerceIn(15, 100))
                 } else p
             },
             socialFeed = (listOf(
+                fanReplyPost,
                 SocialPost(
                     id = "press_${state.currentWeek}",
                     handle = "@PressZone_Live",
                     authorName = "Matchday Press",
                     textAr = quoteAr,
                     textEn = quoteEn,
-                    likes = 2400 + repDelta * 40,
-                    isPositive = true,
+                    likes = (2400 + kotlin.math.abs(repDelta) * 40),
+                    isPositive = isPositiveTone,
                     week = state.currentWeek
                 )
             ) + state.socialFeed).take(25)
